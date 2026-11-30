@@ -1,46 +1,34 @@
 # dufs-ui
 
-A custom web UI for [dufs](https://github.com/sigoden/dufs), built for browsing a read-only share.
+dufs-ui is a web UI for [dufs](https://github.com/sigoden/dufs), built for browsing a read-only share.
 
-- A shelf of the newest files anywhere under the current folder, then folders, then files.
-- Thumbnails for images and videos, and a full-screen preview you can swipe or arrow through.
-- Search that filters the current folder as you type and finds matches in subfolders.
-- Folder changes happen in the page, with folders loaded ahead of the click and cached for going back.
+- See the newest files anywhere under the current folder on a shelf above the folders and files.
+- Preview images, videos and other files full screen, and swipe or arrow through them.
+- Search the current folder as you type, with matches from subfolders below.
+- Open folders without a page load. Folders start loading before you click, and going back is instant.
 
-The name of the root folder comes from the first part of the hostname, so `files.example.com` shows `files`.
-
-Search and the recent shelf need dufs to run with `--allow-search`. Uploads, deletes and edits aren't supported.
+The root folder is named after the first part of the hostname, so `files.example.com` shows `files`. Search and the recent shelf need dufs to run with `--allow-search`.
 
 ## Install
 
-Each release has a `dufs-ui.tar.gz` of the built assets. Unpack it and pass the folder to dufs:
-
-```sh
-mkdir -p ~/.local/share/dufs-ui
-curl -fsSL https://github.com/angusfretwell/dufs-ui/releases/latest/download/dufs-ui.tar.gz | tar -xz -C ~/.local/share/dufs-ui
-dufs ~/share --allow-search --assets ~/.local/share/dufs-ui
-```
-
-Or install it with [mise](https://mise.jdx.dev):
+Each release attaches the built UI as `dufs-ui.tar.gz`. Install it with [mise](https://mise.jdx.dev) and pass the folder to dufs:
 
 ```sh
 mise use -g github:angusfretwell/dufs-ui
 dufs ~/share --allow-search --assets "$(mise where github:angusfretwell/dufs-ui)"
 ```
 
-dufs reads `index.html` once, at startup, so restart it after upgrading. The other assets have hashed file names, because dufs tells browsers to cache them for a year.
+dufs reads `index.html` only at startup, so restart it after upgrading.
 
-## Development
+## Develop
+
+Node and pnpm are pinned in `mise.toml`.
 
 ```sh
 mise install
 pnpm install
-pnpm build
-dufs ~/share --allow-search --assets dist
+pnpm build                                      # typecheck and build into dist/
+dufs ~/share --allow-search --assets dist       # serve a share with the build
 ```
 
-`pnpm build` typechecks and writes the assets to `dist/`. Rebuild and restart dufs to see changes.
-
-To release, push a `v*` tag. CI builds the assets and attaches `dufs-ui.tar.gz` to a GitHub release.
-
-The styling and components come from [pr-deck](https://github.com/angusfretwell/pr-deck), which adapts them from [coss ui](https://coss.com/ui).
+Pushing a `v*` tag builds the UI and attaches `dufs-ui.tar.gz` to a GitHub release.
