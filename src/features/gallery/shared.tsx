@@ -1,40 +1,36 @@
 import {
-  CheckIcon,
-  FileCodeIcon,
   FileDirectoryFillIcon,
   FileDirectorySymlinkIcon,
-  FileIcon,
-  FileMediaIcon,
-  FileZipIcon,
-  LinkIcon,
-  MarkdownIcon,
-  TableIcon,
-  UnmuteIcon,
-  VideoIcon,
 } from "@primer/octicons-react";
-import type { Icon } from "@primer/octicons-react";
-import { useEffect, useState } from "react";
+import {
+  FileIcon,
+  SUPPORTED_FILE_TYPES,
+} from "@untitledui/file-icons/dist/FileIcon";
 
 import { Button } from "@/components/ui/button";
-import type { ButtonProps } from "@/components/ui/button";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "@/components/ui/tooltip";
 import { isPlainClick, openDir, prefetch } from "@/lib/directory";
 import { crumbs } from "@/lib/dufs";
 import type { Entry, FileKind, IndexData } from "@/lib/dufs";
 import { cn } from "@/lib/utils";
 
-const KIND_ICONS: Record<FileKind, Icon> = {
-  folder: FileDirectoryFillIcon,
-  image: FileMediaIcon,
-  video: VideoIcon,
-  audio: UnmuteIcon,
-  pdf: FileIcon,
-  code: FileCodeIcon,
-  text: MarkdownIcon,
-  table: TableIcon,
-  archive: FileZipIcon,
-  other: FileIcon,
+const KIND_FILE_TYPES: Record<FileKind, string> = {
+  folder: "folder",
+  image: "image",
+  video: "video",
+  audio: "audio",
+  pdf: "pdf",
+  code: "code",
+  text: "document",
+  table: "spreadsheets",
+  archive: "zip",
+  other: "empty",
 };
+
+function fileType(entry: Entry) {
+  return (SUPPORTED_FILE_TYPES as readonly string[]).includes(entry.ext)
+    ? entry.ext
+    : KIND_FILE_TYPES[entry.kind];
+}
 
 export function EntryIcon({
   entry,
@@ -43,19 +39,30 @@ export function EntryIcon({
   entry: Entry;
   className?: string;
 }) {
-  const Glyph =
-    entry.isDir && entry.isSymlink
+  if (entry.isDir) {
+    const Glyph = entry.isSymlink
       ? FileDirectorySymlinkIcon
-      : KIND_ICONS[entry.kind];
+      : FileDirectoryFillIcon;
+    return (
+      <Glyph
+        aria-hidden
+        className={cn("text-info-foreground size-4 shrink-0", className)}
+      />
+    );
+  }
+  const type = fileType(entry);
   return (
-    <Glyph
-      aria-hidden
-      className={cn(
-        "size-4 shrink-0",
-        entry.isDir ? "text-info-foreground" : "text-muted-foreground",
-        className,
-      )}
-    />
+    <>
+      <FileIcon
+        type={type}
+        className={cn("size-4 shrink-0 dark:hidden", className)}
+      />
+      <FileIcon
+        type={type}
+        theme="dark"
+        className={cn("size-4 shrink-0 not-dark:hidden", className)}
+      />
+    </>
   );
 }
 
@@ -134,61 +141,6 @@ export function Breadcrumbs({
   );
 }
 
-export function useCopied() {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 1400);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  return {
-    copied,
-    copy(href: string) {
-      void navigator.clipboard.writeText(new URL(href, location.href).href);
-      setCopied(true);
-    },
-  };
-}
-
-export function CopyLinkButton({
-  href,
-  className,
-  size = "icon-xs",
-  ...props
-}: { href: string } & ButtonProps) {
-  const { copied, copy } = useCopied();
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            variant="ghost"
-            size={size}
-            aria-label="Copy link"
-            className={className}
-            onClick={(event: React.MouseEvent) => {
-              event.stopPropagation();
-              copy(href);
-            }}
-            {...props}
-          />
-        }
-      >
-        <span
-          key={String(copied)}
-          className={cn(
-            "inline-flex",
-            copied && "animate-pop motion-reduce:animate-none",
-          )}
-        >
-          {copied ? (
-            <CheckIcon className="text-success-foreground" />
-          ) : (
-            <LinkIcon />
-          )}
-        </span>
-      </TooltipTrigger>
-      <TooltipPopup>{copied ? "Copied" : "Copy link"}</TooltipPopup>
-    </Tooltip>
-  );
+export function copyLink(href: string) {
+  void navigator.clipboard.writeText(new URL(href, location.href).href);
 }

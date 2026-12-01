@@ -143,7 +143,7 @@ export function openDir(href: string, push = true) {
 }
 
 window.addEventListener("popstate", () => {
-  openDir(location.pathname, false);
+  if (location.pathname !== state.base) openDir(location.pathname, false);
 });
 
 export function isPlainClick(event: React.MouseEvent) {
@@ -156,16 +156,16 @@ export function isPlainClick(event: React.MouseEvent) {
   );
 }
 
-export function useSearch(query: string, base: string) {
+export function useSearch(query: string, base: string | null) {
   const [results, setResults] = useState<{
     query: string;
     entries: Entry[];
   } | null>(null);
   const [loading, setLoading] = useState(false);
-  const needle = query.trim();
+  const needle = base === null ? "" : query.trim();
 
   useEffect(() => {
-    if (!needle) {
+    if (!needle || base === null) {
       setResults(null);
       setLoading(false);
       return;

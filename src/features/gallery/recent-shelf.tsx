@@ -8,7 +8,7 @@ import type { Entry } from "@/lib/dufs";
 
 import { Card, Heading } from "./parts";
 
-const SHELF_SIZE = 12;
+export const SHELF_SIZE = 12;
 
 export function RecentShelf({
   recent,
@@ -84,7 +84,7 @@ export function RecentShelf({
       <div
         ref={scroller}
         onScroll={update}
-        className="-mx-(--bleed) flex snap-x snap-mandatory scroll-px-(--bleed) gap-3 overflow-x-auto overscroll-x-contain px-(--bleed) pt-0.5 [--bleed:calc(max(0px,(100vw-var(--container-7xl))/2)+var(--gutter))] pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="-mx-(--gutter) -mt-1 flex snap-x snap-mandatory scroll-px-(--gutter) gap-3 overflow-x-auto overscroll-x-contain px-(--gutter) pt-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {items.map((entry, index) => (
           <Card

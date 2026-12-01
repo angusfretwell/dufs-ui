@@ -28,12 +28,11 @@
       );
     </script>
     <script>
-      window.dufsRecent =
-        location.pathname.endsWith("/") && !location.search
-          ? fetch("?q=.&json")
-              .then((response) => (response.ok ? response.json() : null))
-              .catch(() => null)
-          : null;
+      window.dufsRecent = location.pathname.endsWith("/")
+        ? fetch("?q=.&json")
+            .then((response) => (response.ok ? response.json() : null))
+            .catch(() => null)
+        : null;
     </script>
     <title>dufs</title>
   </head>

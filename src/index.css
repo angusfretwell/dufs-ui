@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./typeset.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant hover {
@@ -261,15 +262,6 @@
   }
   #root {
     isolation: isolate;
-  }
-}
-
-@theme inline {
-  --animate-pop: pop 300ms var(--ease-snappy);
-  @keyframes pop {
-    from {
-      scale: 0.6;
-    }
   }
 }
 

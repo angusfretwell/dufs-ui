@@ -1,5 +1,6 @@
 import { FileDirectoryIcon, SearchIcon, XIcon } from "@primer/octicons-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -15,13 +16,11 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
-import {
-  SegmentedControl,
-  SegmentedControlItem,
-} from "@/components/ui/segmented-control";
 import { useDirectory, useSearch } from "@/lib/directory";
-import { ROOT_LABEL, byName, byNewest, crumbs, matches } from "@/lib/dufs";
+import { ROOT_LABEL, byName, crumbs, matches } from "@/lib/dufs";
 import type { Entry } from "@/lib/dufs";
+import { readParam, writeParams } from "@/lib/url-state";
+import { cn } from "@/lib/utils";
 
 import {
   Card,
@@ -35,66 +34,203 @@ import {
 } from "./parts";
 import { Preview } from "./preview";
 import type { PreviewState } from "./preview";
-import { RecentShelf } from "./recent-shelf";
+import { RecentShelf, SHELF_SIZE } from "./recent-shelf";
 import { Breadcrumbs } from "./shared";
+import { SORTS, SortMenu } from "./sort-menu";
+import type { Sort } from "./sort-menu";
+
+function ResultsSection({
+  title,
+  loaded,
+  folders,
+  files,
+  onOpen,
+}: {
+  title: string;
+  loaded: boolean;
+  folders: Entry[];
+  files: Entry[];
+  onOpen: (index: number) => void;
+}) {
+  return (
+    <section>
+      <Heading count={loaded ? folders.length + files.length : undefined}>
+        {title}
+      </Heading>
+      <div className="flex flex-col gap-5">
+        {folders.length > 0 && (
+          <div className={FOLDER_GRID}>
+            {folders.map((entry) => (
+              <FolderTile key={entry.key} entry={entry} />
+            ))}
+          </div>
+        )}
+        <div className={FILE_GRID}>
+          {!loaded &&
+            Array.from({ length: 4 }, (_, index) => (
+              <CardSkeleton key={index} />
+            ))}
+          {files.map((entry, index) => (
+            <Card key={entry.key} entry={entry} onOpen={() => onOpen(index)} />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export function Gallery() {
   const { data, base, entries, recent, pending } = useDirectory();
-  const [query, setQuery] = useState("");
-  const [order, setOrder] = useState<"newest" | "name">("newest");
+  const [query, setQuery] = useState(() => readParam("search") ?? "");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [sort, setSort] = useState<Sort>(SORTS[0]);
   const [preview, setPreview] = useState<PreviewState | null>(null);
+  const [pendingPreview, setPendingPreview] = useState(() =>
+    readParam("preview"),
+  );
+  const lastBase = useRef(base);
   const searchRef = useRef<HTMLInputElement>(null);
   const { results, loading: searching } = useSearch(query, base);
   const trail = crumbs(data);
+  const root = trail[0].href;
+  const { results: rootResults, loading: searchingElsewhere } = useSearch(
+    query,
+    base === root ? null : root,
+  );
   const name = trail.at(-1)!.name;
   const title = trail.length > 1 ? `${name} · ${ROOT_LABEL}` : ROOT_LABEL;
 
   useEffect(() => {
+    if (lastBase.current === base) return;
+    lastBase.current = base;
     setQuery("");
     setPreview(null);
+    setPendingPreview(null);
   }, [base]);
+
+  useEffect(() => {
+    writeParams({ search: query || null });
+  }, [query]);
+
+  useEffect(() => {
+    function onPopState() {
+      setQuery(readParam("search") ?? "");
+      const key = readParam("preview");
+      if (key) setPendingPreview(key);
+      else setPreview(null);
+    }
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   useEffect(() => {
     document.title = title;
   }, [title]);
 
+  function openSearch() {
+    flushSync(() => setSearchOpen(true));
+    searchRef.current?.focus();
+  }
+
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (
-        event.defaultPrevented ||
-        event.target instanceof HTMLInputElement ||
-        event.metaKey ||
-        event.ctrlKey
-      )
-        return;
-      if (event.key === "/") {
-        event.preventDefault();
-        searchRef.current?.focus();
-      }
+      if (event.defaultPrevented) return;
+      const find =
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === "f";
+      const slash =
+        event.key === "/" &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !(event.target instanceof HTMLInputElement);
+      if (!find && !slash) return;
+      event.preventDefault();
+      openSearch();
+      if (find) searchRef.current?.select();
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const { folders, files, nestedFolders, nestedFiles } = useMemo(() => {
-    const compare = order === "newest" ? byNewest : byName;
+  const { folders, files, nested, elsewhere } = useMemo(() => {
+    const { compare } = sort;
     const visible = query.trim()
       ? entries.filter((entry) => matches(entry, query))
       : entries;
-    const nested = (results?.entries ?? []).filter((entry) => entry.parent);
+    const split = (list: Entry[]) => ({
+      folders: list.filter((entry) => entry.isDir).toSorted(byName),
+      files: list.filter((entry) => !entry.isDir).toSorted(compare),
+    });
     return {
       folders: visible.filter((entry) => entry.isDir).toSorted(byName),
       files: visible.filter((entry) => !entry.isDir).toSorted(compare),
-      nestedFolders: nested.filter((entry) => entry.isDir).toSorted(byName),
-      nestedFiles: nested.filter((entry) => !entry.isDir).toSorted(compare),
+      nested: split((results?.entries ?? []).filter((entry) => entry.parent)),
+      elsewhere: split(
+        (rootResults?.entries ?? []).filter(
+          (entry) => !entry.href.startsWith(base),
+        ),
+      ),
     };
-  }, [entries, query, results, order]);
+  }, [entries, query, results, rootResults, base, sort]);
+  const resultFiles = [...files, ...nested.files, ...elsewhere.files];
 
-  const open = (list: Entry[], index: number) => setPreview({ list, index });
+  function open(list: Entry[], index: number) {
+    setPreview({ list, index });
+    writeParams({ preview: list[index].key }, "push", { preview: true });
+  }
+
+  function changePreview(next: PreviewState | null) {
+    if (next) {
+      setPreview(next);
+      writeParams({ preview: next.list[next.index].key });
+    } else if ((history.state as { preview?: boolean } | null)?.preview) {
+      history.back();
+    } else {
+      setPreview(null);
+      writeParams({ preview: null, raw: null });
+    }
+  }
+
+  useEffect(() => {
+    if (!pendingPreview) return;
+    const candidates = [
+      resultFiles,
+      (recent ?? []).slice(0, SHELF_SIZE),
+      recent ?? [],
+    ];
+    for (const list of candidates) {
+      const index = list.findIndex((entry) => entry.key === pendingPreview);
+      if (index !== -1) {
+        setPreview({ list, index });
+        setPendingPreview(null);
+        return;
+      }
+    }
+    if (recent !== null && !searching && !searchingElsewhere && !pending) {
+      setPendingPreview(null);
+      writeParams({ preview: null, raw: null });
+    }
+  }, [
+    pendingPreview,
+    resultFiles,
+    recent,
+    searching,
+    searchingElsewhere,
+    pending,
+  ]);
+  const searchVisible = searchOpen || query !== "";
   const searchingNested =
     query.trim() !== "" &&
-    (searching || nestedFolders.length + nestedFiles.length > 0);
-  const empty = folders.length + files.length === 0 && !searchingNested;
+    (searching || nested.folders.length + nested.files.length > 0);
+  const searchingOther =
+    query.trim() !== "" &&
+    base !== root &&
+    (searchingElsewhere ||
+      elsewhere.folders.length + elsewhere.files.length > 0);
+  const empty =
+    folders.length + files.length === 0 && !searchingNested && !searchingOther;
   const showRecent =
     !query.trim() &&
     recent !== null &&
@@ -104,28 +240,27 @@ export function Gallery() {
   return (
     <div className="min-h-dvh overflow-x-clip">
       <header className="bg-background sticky top-0 z-20 flex h-[calc(--spacing(12.5)+env(safe-area-inset-top))] items-center gap-3 border-b px-[max(var(--header-x),env(safe-area-inset-left),env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] [--header-x:--spacing(2)] md:[--header-x:--spacing(4)]">
-        <Breadcrumbs data={data} className="flex-1" />
-        <SegmentedControl
-          size="sm"
-          className="max-md:hidden"
-          aria-label="Sort files"
+        <Breadcrumbs
+          data={data}
+          className={cn("flex-1", searchVisible && "max-md:hidden")}
+        />
+        {!searchVisible && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="md:hidden"
+            aria-label="Search files"
+            onClick={openSearch}
+          >
+            <SearchIcon />
+          </Button>
+        )}
+        <InputGroup
+          className={cn(
+            "shrink md:w-64",
+            searchVisible ? "max-md:flex-1" : "max-md:hidden",
+          )}
         >
-          <SegmentedControlItem
-            data-pressed={order === "newest" || undefined}
-            aria-pressed={order === "newest"}
-            onClick={() => setOrder("newest")}
-          >
-            Newest
-          </SegmentedControlItem>
-          <SegmentedControlItem
-            data-pressed={order === "name" || undefined}
-            aria-pressed={order === "name"}
-            onClick={() => setOrder("name")}
-          >
-            Name
-          </SegmentedControlItem>
-        </SegmentedControl>
-        <InputGroup className="w-44 shrink md:w-64">
           <InputGroupInput
             ref={searchRef}
             type="search"
@@ -138,6 +273,7 @@ export function Gallery() {
             enterKeyHint="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            onBlur={() => setSearchOpen(false)}
             onKeyDown={(event) => {
               if (event.key === "Enter") event.currentTarget.blur();
               if (event.key === "Escape") {
@@ -151,13 +287,16 @@ export function Gallery() {
             <SearchIcon aria-hidden />
           </InputGroupAddon>
           <InputGroupAddon align="inline-end">
-            {query ? (
+            {searchVisible ? (
               <Button
                 variant="ghost"
                 size="icon-xs"
                 aria-label="Clear search"
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => setQuery("")}
+                onClick={() => {
+                  setQuery("");
+                  setSearchOpen(false);
+                }}
               >
                 <XIcon aria-hidden />
               </Button>
@@ -168,7 +307,7 @@ export function Gallery() {
         </InputGroup>
       </header>
 
-      <main className="mx-auto max-w-7xl px-(--gutter) pt-5 pb-[calc(--spacing(28)+env(safe-area-inset-bottom))] [--gutter:max(--spacing(3),env(safe-area-inset-left),env(safe-area-inset-right))] md:[--gutter:max(--spacing(6),env(safe-area-inset-left),env(safe-area-inset-right))]">
+      <main className="px-(--gutter) pt-5 pb-[calc(--spacing(28)+env(safe-area-inset-bottom))] [--gutter:max(--spacing(3),env(safe-area-inset-left),env(safe-area-inset-right))] md:[--gutter:max(--spacing(6),env(safe-area-inset-left),env(safe-area-inset-right))]">
         {pending ? (
           <div className="flex flex-col gap-8" aria-busy>
             <section>
@@ -227,7 +366,10 @@ export function Gallery() {
             )}
             {files.length > 0 && (
               <section>
-                <Heading count={files.length}>
+                <Heading
+                  count={files.length}
+                  end={<SortMenu sort={sort} onChange={setSort} />}
+                >
                   {query.trim() ? "Files" : "In this folder"}
                 </Heading>
                 <div className={FILE_GRID}>
@@ -235,54 +377,35 @@ export function Gallery() {
                     <Card
                       key={entry.key}
                       entry={entry}
-                      onOpen={() => open([...files, ...nestedFiles], index)}
+                      onOpen={() => open(resultFiles, index)}
                     />
                   ))}
                 </div>
               </section>
             )}
             {searchingNested && (
-              <section>
-                <Heading
-                  count={
-                    results
-                      ? nestedFolders.length + nestedFiles.length
-                      : undefined
-                  }
-                >
-                  In subfolders
-                </Heading>
-                <div className="flex flex-col gap-5">
-                  {nestedFolders.length > 0 && (
-                    <div className={FOLDER_GRID}>
-                      {nestedFolders.map((entry) => (
-                        <FolderTile key={entry.key} entry={entry} />
-                      ))}
-                    </div>
-                  )}
-                  <div className={FILE_GRID}>
-                    {!results &&
-                      Array.from({ length: 4 }, (_, index) => (
-                        <CardSkeleton key={index} />
-                      ))}
-                    {nestedFiles.map((entry, index) => (
-                      <Card
-                        key={entry.key}
-                        entry={entry}
-                        onOpen={() =>
-                          open([...files, ...nestedFiles], files.length + index)
-                        }
-                      />
-                    ))}
-                  </div>
-                </div>
-              </section>
+              <ResultsSection
+                title="In subfolders"
+                loaded={results !== null}
+                {...nested}
+                onOpen={(index) => open(resultFiles, files.length + index)}
+              />
+            )}
+            {searchingOther && (
+              <ResultsSection
+                title="In other folders"
+                loaded={rootResults !== null}
+                {...elsewhere}
+                onOpen={(index) =>
+                  open(resultFiles, files.length + nested.files.length + index)
+                }
+              />
             )}
           </div>
         )}
       </main>
 
-      <Preview state={preview} onChange={setPreview} />
+      <Preview state={preview} onChange={changePreview} />
     </div>
   );
 }

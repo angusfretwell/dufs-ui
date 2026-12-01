@@ -1,14 +1,30 @@
 import {
+  ChevronDownIcon,
+  CodeIcon,
+  EyeIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   DownloadIcon,
   LinkExternalIcon,
-  XIcon,
+  LinkIcon,
 } from "@primer/octicons-react";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import type { PointerEvent, ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Group, GroupSeparator } from "@/components/ui/group";
+import {
+  Menu,
+  MenuItem,
+  MenuLinkItem,
+  MenuPopup,
+  MenuTrigger,
+} from "@/components/ui/menu";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@/components/ui/segmented-control";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   CommandDialog,
   CommandDialogBackdrop,
@@ -25,9 +41,11 @@ import {
 } from "@/components/ui/empty";
 import { formatSize, fullDate, kindLabel } from "@/lib/dufs";
 import type { Entry } from "@/lib/dufs";
+import { readParam, writeParams } from "@/lib/url-state";
 import { cn } from "@/lib/utils";
 
-import { CopyLinkButton, EntryIcon } from "./shared";
+import { HighlightedCode, useFileText } from "./code";
+import { EntryIcon, copyLink } from "./shared";
 
 const TEXT_KINDS = new Set(["code", "text", "table"]);
 const MAX_TEXT_BYTES = 512 * 1024;
@@ -36,29 +54,99 @@ const SAFE_BOTTOM = "max-sm:pb-[env(safe-area-inset-bottom)]";
 const SWIPE_DISTANCE = 64;
 const SWIPE_VELOCITY = 0.3;
 
+const MarkdownPreview = lazy(() =>
+  import("./markdown-preview").then((module) => ({
+    default: module.MarkdownPreview,
+  })),
+);
+
+const TablePreview = lazy(() =>
+  import("./table-preview").then((module) => ({
+    default: module.TablePreview,
+  })),
+);
+
+function RenderedTable({ entry }: { entry: Entry }) {
+  const text = useFileText(entry.href);
+  return (
+    <div className={cn("w-full", FILL, SAFE_BOTTOM)}>
+      {text !== null && (
+        <Suspense>
+          <TablePreview source={text} className="h-full" />
+        </Suspense>
+      )}
+    </div>
+  );
+}
+
 function TextPreview({ entry }: { entry: Entry }) {
-  const [text, setText] = useState<string | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(entry.href, { signal: controller.signal })
-      .then((response) => response.text())
-      .then(setText)
-      .catch(() => {});
-    return () => controller.abort();
-  }, [entry.href]);
+  const text = useFileText(entry.href);
   return (
     <pre
       className={cn(
-        "bg-code text-code-foreground h-[min(70vh,40rem)] w-full overflow-auto overscroll-contain p-4 font-mono text-[13px] leading-relaxed max-sm:h-full max-sm:pb-[calc(--spacing(4)+env(safe-area-inset-bottom))]",
+        "bg-code text-code-foreground w-full overflow-auto overscroll-contain p-4 font-mono text-[13px] leading-relaxed max-sm:pb-[calc(--spacing(4)+env(safe-area-inset-bottom))]",
+        FILL,
       )}
     >
-      {text ?? ""}
+      {text !== null && <HighlightedCode code={text} language={entry.ext} />}
     </pre>
   );
 }
 
-function PreviewBody({ entry }: { entry: Entry }) {
+function RenderedMarkdown({ entry }: { entry: Entry }) {
+  const text = useFileText(entry.href);
+  return (
+    <div
+      className={cn(
+        "w-full overflow-auto overscroll-contain p-6 max-sm:p-4 max-sm:pb-[calc(--spacing(4)+env(safe-area-inset-bottom))]",
+        FILL,
+      )}
+    >
+      {text !== null && (
+        <Suspense>
+          <MarkdownPreview source={text} base={entry.href} />
+        </Suspense>
+      )}
+    </div>
+  );
+}
+
+type View = "page" | "code";
+
+const VIEWS = [
+  { view: "page", label: "Preview", Icon: EyeIcon },
+  { view: "code", label: "Raw", Icon: CodeIcon },
+] as const;
+
+const isHtml = (entry: Entry) => entry.ext === "html" || entry.ext === "htm";
+const isMarkdown = (entry: Entry) =>
+  entry.ext === "md" || entry.ext === "markdown";
+const isDelimited = (entry: Entry) =>
+  entry.ext === "csv" || entry.ext === "tsv";
+const hasRawView = (entry: Entry) =>
+  (isHtml(entry) ||
+    isMarkdown(entry) ||
+    isDelimited(entry) ||
+    entry.ext === "svg") &&
+  entry.size <= MAX_TEXT_BYTES;
+
+function PreviewBody({ entry, view }: { entry: Entry; view: View }) {
   const [loaded, setLoaded] = useState(false);
+  if (hasRawView(entry) && view === "code")
+    return <TextPreview entry={entry} />;
+  if (isDelimited(entry) && entry.size <= MAX_TEXT_BYTES)
+    return <RenderedTable entry={entry} />;
+  if (isMarkdown(entry) && entry.size <= MAX_TEXT_BYTES)
+    return <RenderedMarkdown entry={entry} />;
+  if (isHtml(entry))
+    return (
+      <iframe
+        title={entry.name}
+        src={entry.href}
+        sandbox="allow-scripts allow-forms allow-popups allow-modals"
+        className={cn("w-full bg-white", FILL, SAFE_BOTTOM)}
+      />
+    );
   if (entry.kind === "image") {
     return (
       <div
@@ -110,7 +198,7 @@ function PreviewBody({ entry }: { entry: Entry }) {
   if (TEXT_KINDS.has(entry.kind) && entry.size <= MAX_TEXT_BYTES)
     return <TextPreview entry={entry} />;
   return (
-    <Empty className={cn("h-[min(50vh,24rem)] max-sm:h-full", SAFE_BOTTOM)}>
+    <Empty className={cn(FILL, SAFE_BOTTOM)}>
       <EmptyHeader>
         <EmptyMedia variant="icon">
           <EntryIcon entry={entry} />
@@ -250,6 +338,46 @@ function Swipeable({
   );
 }
 
+function DownloadMenu({ href }: { href: string }) {
+  const group = useRef<HTMLFieldSetElement>(null);
+  return (
+    <Group ref={group} aria-label="File actions">
+      <Button variant="outline" size="sm" render={<a href={href} download />}>
+        <DownloadIcon />
+        <span className="max-sm:sr-only">Download</span>
+      </Button>
+      <GroupSeparator />
+      <Menu>
+        <MenuTrigger
+          render={
+            <Button
+              variant="outline"
+              size="icon-sm"
+              aria-label="More actions"
+            />
+          }
+        >
+          <ChevronDownIcon />
+        </MenuTrigger>
+        <MenuPopup
+          anchor={group}
+          align="end"
+          className="min-w-(--anchor-width)"
+        >
+          <MenuItem onClick={() => copyLink(href)}>
+            <LinkIcon />
+            Copy link
+          </MenuItem>
+          <MenuLinkItem href={href} target="_blank" rel="noopener">
+            <LinkExternalIcon />
+            Open in new tab
+          </MenuLinkItem>
+        </MenuPopup>
+      </Menu>
+    </Group>
+  );
+}
+
 export function Preview({
   state,
   onChange,
@@ -259,6 +387,15 @@ export function Preview({
 }) {
   const [last, setLast] = useState(state);
   const [direction, setDirection] = useState(0);
+  const popup = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<View>(() =>
+    readParam("raw") ? "code" : "page",
+  );
+
+  function changeView(view: View) {
+    setView(view);
+    writeParams({ raw: view === "code" ? "1" : null });
+  }
   const zoomed = useZoomed();
   if (state && state !== last) setLast(state);
   const shown = state ?? last;
@@ -287,6 +424,8 @@ export function Preview({
         <CommandDialogBackdrop />
         <CommandDialogViewport className="justify-center px-[max(--spacing(4),env(safe-area-inset-left),env(safe-area-inset-right))] py-4 max-sm:p-0 sm:py-6">
           <CommandDialogPrimitive.Popup
+            ref={popup}
+            initialFocus={popup}
             onKeyDown={(event) => {
               if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
                 event.preventDefault();
@@ -297,7 +436,19 @@ export function Preview({
           >
             {entry && shown && (
               <>
-                <div className="flex items-center gap-3 border-b py-2 ps-4 pe-2 max-sm:pt-[calc(--spacing(2)+env(safe-area-inset-top))]">
+                <div className="flex items-center gap-2 border-b px-2.5 py-2 sm:ps-4 sm:pe-3 max-sm:pt-[calc(--spacing(2)+env(safe-area-inset-top))]">
+                  <CommandDialogPrimitive.Close
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Back"
+                        className="sm:hidden"
+                      />
+                    }
+                  >
+                    <ChevronLeftIcon />
+                  </CommandDialogPrimitive.Close>
                   <div className="flex min-w-0 flex-1 flex-col">
                     <CommandDialogPrimitive.Title className="truncate text-sm font-semibold">
                       {entry.name}
@@ -306,45 +457,35 @@ export function Preview({
                       {entry.parent && <>{entry.parent} · </>}
                       {kindLabel(entry)} · {formatSize(entry)} ·{" "}
                       {fullDate(entry.mtime)}
-                      {shown.list.length > 1 && (
-                        <>
-                          {" "}
-                          · {shown.index + 1} of {shown.list.length}
-                        </>
-                      )}
                     </CommandDialogPrimitive.Description>
                   </div>
-                  <CopyLinkButton href={entry.href} size="icon-sm" />
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Open in new tab"
-                    render={
-                      <a href={entry.href} target="_blank" rel="noopener" />
-                    }
-                  >
-                    <LinkExternalIcon />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="max-sm:hidden"
-                    render={<a href={entry.href} download />}
-                  >
-                    <DownloadIcon />
-                    Download
-                  </Button>
-                  <CommandDialogPrimitive.Close
-                    render={
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label="Close"
-                      />
-                    }
-                  >
-                    <XIcon />
-                  </CommandDialogPrimitive.Close>
+                  {hasRawView(entry) && (
+                    <SegmentedControl
+                      size="sm"
+                      aria-label="View"
+                      className="shrink-0"
+                    >
+                      {VIEWS.map(({ view: option, label, Icon }) => (
+                        <Tooltip key={option}>
+                          <TooltipTrigger
+                            render={
+                              <SegmentedControlItem
+                                aria-label={label}
+                                aria-pressed={view === option}
+                                data-pressed={view === option || undefined}
+                                className="aspect-square justify-center px-0"
+                                onClick={() => changeView(option)}
+                              />
+                            }
+                          >
+                            <Icon />
+                          </TooltipTrigger>
+                          <TooltipPopup>{label}</TooltipPopup>
+                        </Tooltip>
+                      ))}
+                    </SegmentedControl>
+                  )}
+                  <DownloadMenu href={entry.href} />
                 </div>
                 <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
                   <Swipeable
@@ -359,7 +500,7 @@ export function Preview({
                         direction < 0 && "animate-slide-back",
                       )}
                     >
-                      <PreviewBody entry={entry} />
+                      <PreviewBody entry={entry} view={view} />
                     </div>
                   </Swipeable>
                   {many && (
