@@ -104,7 +104,7 @@ export function Breadcrumbs({
             key={crumb.href}
             className={cn(
               "flex min-w-0 items-center",
-              last ? "shrink" : "min-w-16 shrink-[8] max-sm:hidden",
+              last ? "shrink" : "max-w-max shrink-0 grow basis-16 max-sm:hidden",
               index === trail.length - 2 && "max-sm:flex",
             )}
           >
