@@ -341,10 +341,14 @@ function Swipeable({
 function DownloadMenu({ href }: { href: string }) {
   const group = useRef<HTMLFieldSetElement>(null);
   return (
-    <Group ref={group} aria-label="File actions">
-      <Button variant="outline" size="sm" render={<a href={href} download />}>
+    <Group ref={group} aria-label="File actions" className="sm:hidden">
+      <Button
+        variant="outline"
+        size="icon-sm"
+        aria-label="Download"
+        render={<a href={href} download />}
+      >
         <DownloadIcon />
-        <span className="max-sm:sr-only">Download</span>
       </Button>
       <GroupSeparator />
       <Menu>
@@ -375,6 +379,52 @@ function DownloadMenu({ href }: { href: string }) {
         </MenuPopup>
       </Menu>
     </Group>
+  );
+}
+
+function FileActions({ href }: { href: string }) {
+  return (
+    <div className="flex items-center gap-1 max-sm:hidden">
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Copy link"
+              onClick={() => copyLink(href)}
+            />
+          }
+        >
+          <LinkIcon />
+        </TooltipTrigger>
+        <TooltipPopup>Copy link</TooltipPopup>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Open in new tab"
+              render={<a href={href} target="_blank" rel="noopener" />}
+            />
+          }
+        >
+          <LinkExternalIcon />
+        </TooltipTrigger>
+        <TooltipPopup>Open in new tab</TooltipPopup>
+      </Tooltip>
+      <Button
+        variant="outline"
+        size="sm"
+        className="ms-1"
+        render={<a href={href} download />}
+      >
+        <DownloadIcon />
+        Download
+      </Button>
+    </div>
   );
 }
 
@@ -485,6 +535,7 @@ export function Preview({
                       ))}
                     </SegmentedControl>
                   )}
+                  <FileActions href={entry.href} />
                   <DownloadMenu href={entry.href} />
                 </div>
                 <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
