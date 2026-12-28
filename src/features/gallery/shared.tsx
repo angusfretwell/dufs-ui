@@ -144,3 +144,23 @@ export function Breadcrumbs({
 export function copyLink(href: string) {
   void navigator.clipboard.writeText(new URL(href, location.href).href);
 }
+
+const onScreen = ({ top, bottom, left, right }: DOMRect) =>
+  bottom > 0 && top < innerHeight && right > 0 && left < innerWidth;
+
+// A file can have a card in both the shelf and the grid, so prefer the one that was clicked.
+export function offsetToCard(href: string) {
+  const cards = [...document.querySelectorAll("main a")].filter(
+    (link) => link.getAttribute("href") === href,
+  );
+  const active = cards.find((card) => card === document.activeElement);
+  const rect = (active ? [active] : cards)
+    .map((card) => (card.firstElementChild ?? card).getBoundingClientRect())
+    .find(onScreen);
+  return rect
+    ? {
+        x: rect.left + rect.width / 2 - innerWidth / 2,
+        y: rect.top + rect.height / 2 - innerHeight / 2,
+      }
+    : null;
+}

@@ -3,13 +3,11 @@ import {
   CodeIcon,
   EyeIcon,
   ChevronLeftIcon,
-  ChevronRightIcon,
   DownloadIcon,
   LinkExternalIcon,
-  LinkIcon,
 } from "@primer/octicons-react";
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
-import type { PointerEvent, ReactNode } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -22,7 +20,7 @@ import {
   DialogViewport,
 } from "@/components/ui/dialog";
 import { Group, GroupSeparator } from "@/components/ui/group";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { Menu, MenuContent, MenuTrigger } from "@/components/ui/menu";
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -32,27 +30,29 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import {
-  Empty,
-  EmptyContent,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
-import { formatSize, fullDate, kindLabel } from "@/lib/dufs";
+import { formatSize, fullDate } from "@/lib/dufs";
 import type { Entry } from "@/lib/dufs";
 import { readParam, writeParams } from "@/lib/url-state";
 import { cn } from "@/lib/utils";
 
 import { HighlightedCode, useFileText } from "./code";
-import { EntryIcon, copyLink } from "./shared";
+import {
+  EntryMenu,
+  EntryMenuItems,
+  entryInfo,
+  useInfoDialog,
+} from "./entry-menu";
+import { ImageGestures } from "./image-gestures";
+import { mediaSize, preloadMediaSize, rememberMediaSize } from "./media-size";
+import type { MediaSize } from "./media-size";
+import { EntryIcon, offsetToCard } from "./shared";
 
 const TEXT_KINDS = new Set(["code", "text", "table"]);
 const MAX_TEXT_BYTES = 512 * 1024;
-const FILL = "h-[min(72vh,48rem)] max-sm:h-full";
+const FILL = "h-(--preview-height) max-sm:h-full";
 const SAFE_BOTTOM = "max-sm:pb-[env(safe-area-inset-bottom)]";
-const SWIPE_DISTANCE = 64;
-const SWIPE_VELOCITY = 0.3;
+const INSTANT =
+  "transition-none data-starting-style:scale-100 data-starting-style:opacity-100";
 
 const MarkdownPreview = lazy(() =>
   import("./markdown-preview").then((module) => ({
@@ -130,8 +130,58 @@ const hasRawView = (entry: Entry) =>
     entry.ext === "svg") &&
   entry.size <= MAX_TEXT_BYTES;
 
-function PreviewBody({ entry, view }: { entry: Entry; view: View }) {
-  const [loaded, setLoaded] = useState(false);
+const FRAME = "14px";
+const MAX_HEIGHT = "(100dvh - 7.5rem)";
+const MAX_WIDTH = "(100vw - 4rem)";
+const MAX_PAGE_WIDTH = "80rem";
+
+const hasPreview = (entry: Entry) =>
+  isHtml(entry) ||
+  entry.kind === "image" ||
+  entry.kind === "video" ||
+  entry.kind === "pdf" ||
+  (TEXT_KINDS.has(entry.kind) && entry.size <= MAX_TEXT_BYTES);
+
+const isText = (entry: Entry, view: View) =>
+  hasPreview(entry) &&
+  (TEXT_KINDS.has(entry.kind) || (hasRawView(entry) && view === "code"));
+
+function previewSize(entry: Entry, view: View, media: MediaSize | null) {
+  const raw = hasRawView(entry) && view === "code";
+  if (!raw && (entry.kind === "image" || entry.kind === "video")) {
+    if (media) {
+      const ratio = media.width / media.height;
+      const width = `(${MAX_WIDTH} - ${FRAME})`;
+      return {
+        width: `max(22rem, min(${media.width}px, ${width}, ${MAX_HEIGHT} * ${ratio}) + ${FRAME})`,
+        height: `max(8rem, min(${media.height}px, ${MAX_HEIGHT}, ${width} / ${ratio}))`,
+      };
+    }
+  } else if (!raw && !hasPreview(entry)) {
+    return { width: "36rem", height: "auto" };
+  }
+  return {
+    width: `min(${MAX_PAGE_WIDTH}, ${MAX_WIDTH})`,
+    height: `calc${MAX_HEIGHT}`,
+  };
+}
+
+function PreviewBody({
+  entry,
+  view,
+  onMediaSize,
+}: {
+  entry: Entry;
+  view: View;
+  onMediaSize: (size: MediaSize | null) => void;
+}) {
+  const [loaded, setLoaded] = useState(() => !!mediaSize(entry));
+
+  function measure(media: HTMLImageElement | HTMLVideoElement) {
+    rememberMediaSize(entry, media);
+    onMediaSize(mediaSize(entry) ?? null);
+  }
+
   if (hasRawView(entry) && view === "code")
     return <TextPreview entry={entry} />;
   if (isDelimited(entry) && entry.size <= MAX_TEXT_BYTES)
@@ -150,18 +200,19 @@ function PreviewBody({ entry, view }: { entry: Entry; view: View }) {
   if (entry.kind === "image") {
     return (
       <div
-        className={cn(
-          "flex w-full items-center justify-center bg-[repeating-conic-gradient(var(--muted)_0_25%,transparent_0_50%)] bg-size-[16px_16px] p-4 max-sm:pb-[calc(--spacing(4)+env(safe-area-inset-bottom))]",
-          FILL,
-        )}
+        className={cn("flex w-full items-center justify-center", FILL)}
       >
         <img
           src={entry.href}
           alt={entry.name}
-          onLoad={() => setLoaded(true)}
+          onLoad={(event) => {
+            measure(event.currentTarget);
+            setLoaded(true);
+          }}
           draggable={false}
           className={cn(
-            "max-h-full max-w-full rounded-md object-contain shadow-lg/10 transition-opacity duration-200 ease-out",
+            "max-h-full max-w-full object-contain transition-opacity duration-200 ease-out data-zoomed:cursor-grab data-zoomed:active:cursor-grabbing",
+            entry.ext === "svg" && "size-full",
             loaded ? "opacity-100" : "opacity-0",
           )}
         />
@@ -172,7 +223,7 @@ function PreviewBody({ entry, view }: { entry: Entry; view: View }) {
     return (
       <div
         className={cn(
-          "flex w-full items-center justify-center bg-black",
+          "flex w-full items-center justify-center max-sm:bg-black",
           FILL,
           SAFE_BOTTOM,
         )}
@@ -182,6 +233,7 @@ function PreviewBody({ entry, view }: { entry: Entry; view: View }) {
           controls
           autoPlay
           playsInline
+          onLoadedMetadata={(event) => measure(event.currentTarget)}
           className="max-h-full max-w-full"
         />
       </div>
@@ -198,33 +250,37 @@ function PreviewBody({ entry, view }: { entry: Entry; view: View }) {
   if (TEXT_KINDS.has(entry.kind) && entry.size <= MAX_TEXT_BYTES)
     return <TextPreview entry={entry} />;
   return (
-    <Empty className={cn(FILL, SAFE_BOTTOM)}>
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <EntryIcon entry={entry} />
-        </EmptyMedia>
-        <EmptyTitle>No preview for {kindLabel(entry)} files</EmptyTitle>
-      </EmptyHeader>
-      <EmptyContent>
-        <Button
-          size="sm"
-          variant="outline"
-          render={<a href={entry.href} download />}
+    <div className="flex h-full items-center gap-8 p-8 max-sm:flex-col max-sm:justify-center max-sm:gap-5 max-sm:pb-[calc(--spacing(24)+env(safe-area-inset-bottom))] max-sm:text-center sm:px-10 sm:pt-6 sm:pb-14">
+      <EntryIcon
+        entry={entry}
+        className="size-32 sm:not-dark:brightness-82"
+      />
+      <div className="flex min-w-0 flex-col gap-2">
+        <DialogTitle className="text-xl font-semibold text-balance wrap-anywhere">
+          {entry.name}
+        </DialogTitle>
+        <DialogDescription
+          render={<div />}
+          className="text-muted-foreground sm:text-foreground/84 flex flex-col gap-1 text-sm tabular-nums"
         >
-          <DownloadIcon />
-          Download {formatSize(entry)}
-        </Button>
-      </EmptyContent>
-    </Empty>
+          <span>{formatSize(entry)}</span>
+          <span>Last modified {fullDate(entry.mtime)}</span>
+          {entry.parent && (
+            <span className="wrap-anywhere">In {entry.parent}</span>
+          )}
+        </DialogDescription>
+      </div>
+    </div>
   );
 }
 
 export interface PreviewState {
   list: Entry[];
   index: number;
+  instant?: boolean;
 }
 
-function useZoomed() {
+function usePageZoomed() {
   const [zoomed, setZoomed] = useState(false);
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -236,169 +292,50 @@ function useZoomed() {
   return zoomed;
 }
 
-function Swipeable({
-  enabled,
-  onSwipe,
-  children,
-}: {
-  enabled: boolean;
-  onSwipe: (delta: number) => void;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const drag = useRef<{
-    id: number;
-    x: number;
-    y: number;
-    locked: boolean;
-    samples: { x: number; time: number }[];
-  } | null>(null);
-
-  function move(offset: number, animate: boolean) {
-    const element = ref.current;
-    if (!element) return;
-    element.style.transition = animate
-      ? "translate 200ms var(--ease-snappy)"
-      : "none";
-    element.style.translate = offset ? `${offset}px 0` : "";
-  }
-
-  function onPointerDown(event: PointerEvent) {
-    if (!enabled || event.pointerType === "mouse" || !event.isPrimary) return;
-    drag.current = {
-      id: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-      locked: false,
-      samples: [{ x: event.clientX, time: event.timeStamp }],
-    };
-  }
-
-  function onPointerMove(event: PointerEvent) {
-    const current = drag.current;
-    if (!current || current.id !== event.pointerId) return;
-    const dx = event.clientX - current.x;
-    const dy = event.clientY - current.y;
-    if (!current.locked) {
-      if (Math.hypot(dx, dy) < 8) return;
-      if (Math.abs(dy) > Math.abs(dx)) {
-        drag.current = null;
-        return;
-      }
-      current.locked = true;
-      event.currentTarget.setPointerCapture(event.pointerId);
-    }
-    current.samples = [
-      ...current.samples.filter(
-        (sample) => event.timeStamp - sample.time < 100,
-      ),
-      { x: event.clientX, time: event.timeStamp },
-    ];
-    move(dx, false);
-  }
-
-  function onPointerUp(event: PointerEvent) {
-    const current = drag.current;
-    drag.current = null;
-    if (!current?.locked || current.id !== event.pointerId) return;
-    const dx = event.clientX - current.x;
-    const [first] = current.samples;
-    const velocity =
-      (event.clientX - first.x) / Math.max(event.timeStamp - first.time, 1);
-    const flicked =
-      Math.abs(velocity) > SWIPE_VELOCITY &&
-      Math.sign(velocity) === Math.sign(dx);
-    if (Math.abs(dx) >= SWIPE_DISTANCE || flicked) {
-      move(0, false);
-      onSwipe(dx < 0 ? 1 : -1);
-    } else {
-      move(0, true);
-    }
-  }
-
-  function onPointerCancel() {
-    if (drag.current?.locked) move(0, true);
-    drag.current = null;
-  }
-
-  return (
-    <div
-      ref={ref}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerCancel}
-      className={cn(
-        "max-sm:min-h-0 max-sm:flex-1",
-        enabled && "touch-pan-y touch-pinch-zoom",
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
-function DownloadMenu({ href }: { href: string }) {
+function DownloadMenu({ entry }: { entry: Entry }) {
+  const { dialog, showInfo } = useInfoDialog(entry);
   const [group, setGroup] = useState<HTMLElement | null>(null);
   return (
-    <Menu>
-      <Group ref={setGroup} aria-label="File actions" className="sm:hidden">
-        <Button
-          variant="outline"
-          size="icon-sm"
-          aria-label="Download"
-          render={<a href={href} download />}
+    <>
+      <Menu>
+        <Group ref={setGroup} aria-label="File actions" className="sm:hidden">
+          <Button
+            variant="outline"
+            size="icon-sm"
+            aria-label="Download"
+            render={<a href={entry.href} download />}
+          >
+            <DownloadIcon />
+          </Button>
+          <GroupSeparator />
+          <MenuTrigger
+            render={
+              <Button
+                variant="outline"
+                size="icon-sm"
+                aria-label="More actions"
+              />
+            }
+          >
+            <ChevronDownIcon />
+          </MenuTrigger>
+        </Group>
+        <MenuContent
+          anchor={group}
+          align="end"
+          className="min-w-(--anchor-width)"
         >
-          <DownloadIcon />
-        </Button>
-        <GroupSeparator />
-        <MenuTrigger
-          render={
-            <Button
-              variant="outline"
-              size="icon-sm"
-              aria-label="More actions"
-            />
-          }
-        >
-          <ChevronDownIcon />
-        </MenuTrigger>
-      </Group>
-      <MenuContent
-        anchor={group}
-        align="end"
-        className="min-w-(--anchor-width)"
-      >
-        <MenuItem onSelect={() => copyLink(href)}>
-          <LinkIcon />
-          Copy link
-        </MenuItem>
-        <MenuItem render={<a href={href} target="_blank" rel="noopener" />}>
-          <LinkExternalIcon />
-          Open in new tab
-        </MenuItem>
-      </MenuContent>
-    </Menu>
+          <EntryMenuItems entry={entry} showInfo={showInfo} />
+        </MenuContent>
+      </Menu>
+      {dialog}
+    </>
   );
 }
 
 function FileActions({ href }: { href: string }) {
   return (
     <div className="flex items-center gap-1 max-sm:hidden">
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => copyLink(href)}
-            />
-          }
-        >
-          <LinkIcon />
-        </TooltipTrigger>
-        <TooltipContent>Copy link</TooltipContent>
-      </Tooltip>
       <Tooltip>
         <TooltipTrigger
           render={
@@ -414,9 +351,9 @@ function FileActions({ href }: { href: string }) {
         <TooltipContent>Open in new tab</TooltipContent>
       </Tooltip>
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
-        className="ms-1"
+        className="ms-1 bg-black/10 hover:bg-black/14 data-pressed:bg-black/14 [:active,[data-pressed]]:bg-black/18 dark:bg-black/25 dark:hover:bg-black/35 dark:data-pressed:bg-black/35 dark:[:active,[data-pressed]]:bg-black/40"
         render={<a href={href} download />}
       >
         <DownloadIcon />
@@ -434,6 +371,8 @@ export function Preview({
   onChange: (state: PreviewState | null) => void;
 }) {
   const [last, setLast] = useState(state);
+  const [origin, setOrigin] = useState<{ x: number; y: number } | null>(null);
+  const [media, setMedia] = useState<MediaSize | null>(null);
   const [direction, setDirection] = useState(0);
   const [view, setView] = useState<View>(() =>
     readParam("raw") ? "code" : "page",
@@ -443,11 +382,23 @@ export function Preview({
     setView(view);
     writeParams({ raw: view === "code" ? "1" : null });
   }
-  const zoomed = useZoomed();
-  if (state && state !== last) setLast(state);
+  const pageZoomed = usePageZoomed();
+  if (state && state !== last) {
+    setLast(state);
+    setOrigin(offsetToCard(state.list[state.index].href));
+  }
   const shown = state ?? last;
   const entry = shown?.list[shown.index];
   const many = (shown?.list.length ?? 0) > 1;
+  const size = entry && previewSize(entry, view, mediaSize(entry) ?? media);
+
+  useEffect(() => {
+    if (!state) return;
+    const { list, index } = state;
+    for (const delta of [1, -1]) {
+      void preloadMediaSize(list[(index + delta + list.length) % list.length]);
+    }
+  }, [state]);
 
   function step(delta: number, animate = false) {
     if (!state) return;
@@ -467,22 +418,50 @@ export function Preview({
         onChange(null);
       }}
     >
-      <DialogBackdrop />
+      <DialogBackdrop
+        className={cn("max-sm:transition-none", state?.instant && INSTANT)}
+      />
       <DialogViewport className="px-[max(--spacing(4),env(safe-area-inset-left),env(safe-area-inset-right))] py-4 max-sm:p-0 sm:py-6">
         <DialogContent
           initialFocus="content"
           onKeyDown={(event) => {
-            if (event.defaultPrevented) return;
+            const inside = (event.target as Element).closest(
+              "[role=dialog], [role=menu]",
+            );
+            if (event.defaultPrevented || inside !== event.currentTarget) return;
             if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
               event.preventDefault();
               step(event.key === "ArrowRight" ? 1 : -1);
             }
           }}
-          className="max-w-5xl max-sm:h-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:shadow-none"
+          data-from-card={origin && !state?.instant ? "" : undefined}
+          style={
+            {
+              "--from-x": `${origin?.x ?? 0}px`,
+              "--from-y": `${origin?.y ?? 0}px`,
+              "--preview-width": size?.width,
+              "--preview-height": size?.height,
+            } as CSSProperties
+          }
+          className={cn(
+            "sm:w-(--preview-width) sm:rounded-[calc(var(--radius-lg)+9px)] sm:border-white/80 sm:not-dark:ring-1 sm:not-dark:ring-black/16 sm:bg-neutral-100/76 sm:backdrop-blur-2xl sm:backdrop-brightness-140 sm:backdrop-saturate-160 sm:dark:border-white/16 sm:dark:bg-neutral-700/60 max-sm:h-full max-sm:max-w-none max-sm:transition-none max-sm:data-starting-style:scale-100 max-sm:data-starting-style:opacity-100 max-sm:rounded-none max-sm:border-0 max-sm:shadow-none",
+            state?.instant && INSTANT,
+          )}
         >
           {entry && shown && (
             <>
-              <div className="flex items-center gap-2 border-b px-2.5 py-2 sm:ps-4 sm:pe-3 max-sm:pt-[calc(--spacing(2)+env(safe-area-inset-top))]">
+              <EntryMenu
+                entry={entry}
+                trigger={
+                  <div
+                    tabIndex={-1}
+                    className={cn(
+                      "flex items-center gap-2 px-2.5 outline-none py-2 max-sm:h-[calc(--spacing(12.5)+env(safe-area-inset-top))] max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-0 sm:h-11 sm:ps-2.5 sm:pe-2",
+                      hasPreview(entry) && "max-sm:border-b",
+                    )}
+                  />
+                }
+              >
                 <DialogClose
                   render={
                     <Button
@@ -495,15 +474,22 @@ export function Preview({
                 >
                   <ChevronLeftIcon />
                 </DialogClose>
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <DialogTitle className="truncate text-sm font-semibold">
-                    {entry.name}
-                  </DialogTitle>
-                  <DialogDescription className="text-muted-foreground truncate text-xs tabular-nums">
-                    {entry.parent && <>{entry.parent} · </>}
-                    {kindLabel(entry)} · {formatSize(entry)} ·{" "}
-                    {fullDate(entry.mtime)}
-                  </DialogDescription>
+                <div className="flex min-w-0 flex-1">
+                  {hasPreview(entry) && (
+                    <>
+                      <DialogTitle
+                        title={entry.name}
+                        className="truncate px-1.5 text-sm font-semibold"
+                      >
+                        {entry.name}
+                      </DialogTitle>
+                      <DialogDescription className="sr-only">
+                        {entryInfo(entry)
+                          .map(([, value]) => value)
+                          .join(" · ")}
+                      </DialogDescription>
+                    </>
+                  )}
                 </div>
                 {hasRawView(entry) && (
                   <SegmentedControl
@@ -532,11 +518,27 @@ export function Preview({
                   </SegmentedControl>
                 )}
                 <FileActions href={entry.href} />
-                <DownloadMenu href={entry.href} />
-              </div>
-              <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-                <Swipeable
-                  enabled={many && entry.kind === "image" && !zoomed}
+                <DownloadMenu entry={entry} />
+              </EntryMenu>
+              <EntryMenu
+                entry={entry}
+                disabled={isText(entry, view)}
+                trigger={
+                  <div
+                    tabIndex={-1}
+                    className={cn(
+                      "relative flex min-h-0 flex-1 flex-col overflow-hidden outline-none",
+                      hasPreview(entry) &&
+                        "bg-popover sm:ring-border sm:mx-1.5 sm:mb-1.5 sm:rounded-[calc(var(--radius-lg)+2px)] sm:shadow-xs/5 sm:ring-1",
+                    )}
+                  />
+                }
+              >
+                <ImageGestures
+                  swipeable={many && entry.kind === "image" && !pageZoomed}
+                  zoomable={
+                    entry.kind === "image" && !isText(entry, view) && !pageZoomed
+                  }
                   onSwipe={(delta) => step(delta, true)}
                 >
                   <div
@@ -547,32 +549,14 @@ export function Preview({
                       direction < 0 && "animate-slide-back",
                     )}
                   >
-                    <PreviewBody entry={entry} view={view} />
+                    <PreviewBody
+                      entry={entry}
+                      view={view}
+                      onMediaSize={setMedia}
+                    />
                   </div>
-                </Swipeable>
-                {many && (
-                  <>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      aria-label="Previous"
-                      className="absolute inset-s-3 top-1/2 -translate-y-1/2 rounded-full"
-                      onClick={() => step(-1)}
-                    >
-                      <ChevronLeftIcon />
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      aria-label="Next"
-                      className="absolute inset-e-3 top-1/2 -translate-y-1/2 rounded-full"
-                      onClick={() => step(1)}
-                    >
-                      <ChevronRightIcon />
-                    </Button>
-                  </>
-                )}
-              </div>
+                </ImageGestures>
+              </EntryMenu>
             </>
           )}
         </DialogContent>

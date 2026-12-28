@@ -1,24 +1,15 @@
-import {
-  DownloadIcon,
-  LinkExternalIcon,
-  LinkIcon,
-  PlayIcon,
-} from "@primer/octicons-react";
+import { PlayIcon } from "@primer/octicons-react";
 import { useState } from "react";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactNode } from "react";
 
-import {
-  Menu,
-  MenuContent,
-  MenuContextTrigger,
-  MenuItem,
-} from "@/components/ui/menu";
-import { isPlainClick, useDirectory } from "@/lib/directory";
+import { isPlainClick } from "@/lib/directory";
 import { age, formatSize } from "@/lib/dufs";
 import type { Entry } from "@/lib/dufs";
 import { cn } from "@/lib/utils";
 
-import { EntryIcon, copyLink, followEntry, prefetchProps } from "./shared";
+import { EntryMenu } from "./entry-menu";
+import { rememberMediaSize } from "./media-size";
+import { EntryIcon, followEntry, prefetchProps } from "./shared";
 
 export const FILE_GRID =
   "grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]";
@@ -46,7 +37,10 @@ function Media({ entry, large = false }: { entry: Entry; large?: boolean }) {
           alt=""
           loading="lazy"
           decoding="async"
-          onLoad={() => setLoaded(true)}
+          onLoad={(event) => {
+            rememberMediaSize(entry, event.currentTarget);
+            setLoaded(true);
+          }}
           className={fade}
         />
       </>
@@ -60,7 +54,10 @@ function Media({ entry, large = false }: { entry: Entry; large?: boolean }) {
           preload="metadata"
           muted
           playsInline
-          onLoadedData={() => setLoaded(true)}
+          onLoadedData={(event) => {
+            rememberMediaSize(entry, event.currentTarget);
+            setLoaded(true);
+          }}
           className={fade}
         />
         <span className="absolute inset-0 flex items-center justify-center">
@@ -77,44 +74,6 @@ function Media({ entry, large = false }: { entry: Entry; large?: boolean }) {
     );
   }
   return icon;
-}
-
-function EntryMenu({
-  entry,
-  trigger,
-  children,
-}: {
-  entry: Entry;
-  trigger: ReactElement;
-  children: ReactNode;
-}) {
-  const { data } = useDirectory();
-  const download = entry.isDir
-    ? data.allow_archive && `${entry.href}?zip`
-    : entry.href;
-  return (
-    <Menu>
-      <MenuContextTrigger render={trigger}>{children}</MenuContextTrigger>
-      <MenuContent align="start" className="w-48">
-        <MenuItem onSelect={() => copyLink(entry.href)}>
-          <LinkIcon />
-          Copy link
-        </MenuItem>
-        <MenuItem
-          render={<a href={entry.href} target="_blank" rel="noopener" />}
-        >
-          <LinkExternalIcon />
-          Open in new tab
-        </MenuItem>
-        {download && (
-          <MenuItem render={<a href={download} download />}>
-            <DownloadIcon />
-            Download
-          </MenuItem>
-        )}
-      </MenuContent>
-    </Menu>
-  );
 }
 
 const PRESSABLE =
