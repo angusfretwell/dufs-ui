@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { EntryMenu } from "./entry-menu";
 import { rememberMediaSize } from "./media-size";
 import { EntryIcon, followEntry, prefetchProps } from "./shared";
+import { PageThumbnail, hasPageThumbnail } from "./thumbnail";
 
 export const FILE_GRID =
   "grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]";
@@ -73,6 +74,8 @@ function Media({ entry, large = false }: { entry: Entry; large?: boolean }) {
       </>
     );
   }
+  if (hasPageThumbnail(entry))
+    return <PageThumbnail entry={entry} icon={icon} />;
   return icon;
 }
 

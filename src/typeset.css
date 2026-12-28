@@ -111,7 +111,7 @@
     }
 
     /* Links. */
-    &:where(a) {
+    &:where(a, .typeset-link) {
       color: inherit;
       font-weight: 500;
       text-decoration-line: underline;
@@ -127,7 +127,7 @@
       outline-offset: 2px;
       border-radius: 0.125em;
     }
-    &:where(:is(h1, h2, h3, h4, h5, h6) :is(a)) {
+    &:where(:is(h1, h2, h3, h4, h5, h6) :is(a, .typeset-link)) {
       font-weight: inherit;
     }
 
@@ -170,7 +170,7 @@
     &:where(sub) {
       bottom: -0.25em;
     }
-    &:where(sup a) {
+    &:where(sup :is(a, .typeset-link)) {
       text-decoration-line: none;
       font-weight: 500;
     }

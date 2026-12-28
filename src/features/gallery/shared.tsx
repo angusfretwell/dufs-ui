@@ -4,6 +4,7 @@ import {
   FileIcon,
   SUPPORTED_FILE_TYPES,
 } from "@untitledui/file-icons/dist/FileIcon";
+import { lazy } from "react";
 
 import { Button } from "@/components/ui/button";
 import { isPlainClick, openDir, prefetch } from "@/lib/directory";
@@ -23,6 +24,21 @@ const KIND_FILE_TYPES: Record<FileKind, string> = {
   archive: "zip",
   other: "empty",
 };
+
+export const MAX_TEXT_BYTES = 512 * 1024;
+
+export const isHtml = (entry: Entry) =>
+  entry.ext === "html" || entry.ext === "htm";
+export const isMarkdown = (entry: Entry) =>
+  entry.ext === "md" || entry.ext === "markdown";
+export const hasMarkdownPreview = (entry: Entry) =>
+  isMarkdown(entry) && entry.size <= MAX_TEXT_BYTES;
+
+export const MarkdownPreview = lazy(() =>
+  import("./markdown-preview").then((module) => ({
+    default: module.MarkdownPreview,
+  })),
+);
 
 function fileType(entry: Entry) {
   return (SUPPORTED_FILE_TYPES as readonly string[]).includes(entry.ext)
