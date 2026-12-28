@@ -1,7 +1,6 @@
 "use client";
 
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
+import * as ButtonPrimitive from "@ui-sdk/react/button";
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import type * as React from "react";
@@ -50,50 +49,39 @@ export const buttonVariants = cva(
   },
 );
 
-export interface ButtonProps extends useRender.ComponentProps<"button"> {
-  variant?: VariantProps<typeof buttonVariants>["variant"];
-  size?: VariantProps<typeof buttonVariants>["size"];
-  loading?: boolean;
-}
+export type ButtonProps = Omit<
+  React.ComponentProps<typeof ButtonPrimitive.Button>,
+  "children"
+> &
+  VariantProps<typeof buttonVariants> & {
+    children?: React.ReactNode;
+    loading?: boolean;
+  };
 
 export function Button({
   className,
   variant,
   size,
-  render,
   children,
   loading = false,
-  disabled: disabledProp,
+  disabled,
   ...props
 }: ButtonProps) {
-  const isDisabled = Boolean(loading || disabledProp);
-
-  const typeValue: React.ButtonHTMLAttributes<HTMLButtonElement>["type"] =
-    render ? undefined : "button";
-
-  const defaultProps = {
-    children: (
-      <>
-        {children}
-        {loading && (
-          <Spinner
-            className="pointer-events-none absolute"
-            data-slot="button-loading-indicator"
-          />
-        )}
-      </>
-    ),
-    className: cn(buttonVariants({ className, size, variant })),
-    "aria-disabled": loading || undefined,
-    "data-loading": loading ? "" : undefined,
-    "data-slot": "button",
-    disabled: isDisabled,
-    type: typeValue,
-  };
-
-  return useRender({
-    defaultTagName: "button",
-    props: mergeProps<"button">(defaultProps, props),
-    render,
-  });
+  return (
+    <ButtonPrimitive.Button
+      aria-busy={loading || undefined}
+      className={cn(buttonVariants({ size, variant }), className)}
+      data-loading={loading ? "" : undefined}
+      disabled={loading || disabled}
+      {...props}
+    >
+      {children}
+      {loading && (
+        <Spinner
+          className="pointer-events-none absolute"
+          data-slot="button-loading-indicator"
+        />
+      )}
+    </ButtonPrimitive.Button>
+  );
 }

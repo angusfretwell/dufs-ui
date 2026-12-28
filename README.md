@@ -27,6 +27,7 @@ Node and pnpm are pinned in `mise.toml`.
 ```sh
 mise install
 pnpm install
+pnpm test                                       # run the tests
 pnpm build                                      # typecheck and build into dist/
 dufs ~/share --allow-search --assets dist       # serve a share with the build
 ```

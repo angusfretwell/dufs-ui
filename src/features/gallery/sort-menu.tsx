@@ -4,7 +4,7 @@ import { Fragment } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Menu,
-  MenuPopup,
+  MenuContent,
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,
@@ -66,23 +66,23 @@ export function SortMenu({
         {sort.label}
         <ChevronDownIcon aria-hidden />
       </MenuTrigger>
-      <MenuPopup align="end" className="w-40">
+      <MenuContent align="end" className="w-40">
         <MenuRadioGroup
           value={sort.key}
-          onValueChange={(key: string) =>
+          onValueChange={(key) =>
             onChange(SORTS.find((item) => item.key === key)!)
           }
         >
           {SORTS.map((item, index) => (
             <Fragment key={item.key}>
               {index > 0 && index % 2 === 0 && <MenuSeparator />}
-              <MenuRadioItem value={item.key} closeOnClick>
+              <MenuRadioItem value={item.key} closeOnSelect>
                 {item.label}
               </MenuRadioItem>
             </Fragment>
           ))}
         </MenuRadioGroup>
-      </MenuPopup>
+      </MenuContent>
     </Menu>
   );
 }

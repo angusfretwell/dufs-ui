@@ -1,5 +1,5 @@
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
+import { renderElement } from "@ui-sdk/react/primitive";
+import type { PartProps } from "@ui-sdk/react/primitive";
 import type React from "react";
 
 import { cn } from "@/lib/utils";
@@ -8,7 +8,7 @@ export type TableVariant = "default" | "card";
 
 export type TableProps = React.ComponentProps<"table"> & {
   variant?: TableVariant;
-  render?: useRender.ComponentProps<"div">["render"];
+  render?: PartProps<"div">["render"];
 };
 
 export function Table({
@@ -17,7 +17,7 @@ export function Table({
   render,
   ...props
 }: TableProps): React.ReactElement {
-  const defaultProps = {
+  const containerProps = {
     children: (
       <table
         className={cn(
@@ -33,11 +33,7 @@ export function Table({
     "data-variant": variant,
   };
 
-  return useRender({
-    defaultTagName: "div",
-    props: mergeProps<"div">(defaultProps, {}),
-    render,
-  });
+  return renderElement("div", containerProps, render);
 }
 
 export function TableHeader({
