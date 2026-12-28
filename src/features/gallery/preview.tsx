@@ -1,11 +1,11 @@
 import {
+  ArrowDownTrayIcon,
+  ArrowTopRightOnSquareIcon,
   ChevronDownIcon,
-  CodeIcon,
-  EyeIcon,
   ChevronLeftIcon,
-  DownloadIcon,
-  LinkExternalIcon,
-} from "@primer/octicons-react";
+  CodeBracketIcon,
+  EyeIcon,
+} from "@heroicons/react/16/solid";
 import { Suspense, lazy, useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 
@@ -115,7 +115,7 @@ type View = "page" | "code";
 
 const VIEWS = [
   { view: "page", label: "Preview", Icon: EyeIcon },
-  { view: "code", label: "Raw", Icon: CodeIcon },
+  { view: "code", label: "Raw", Icon: CodeBracketIcon },
 ] as const;
 
 const isHtml = (entry: Entry) => entry.ext === "html" || entry.ext === "htm";
@@ -305,7 +305,7 @@ function DownloadMenu({ entry }: { entry: Entry }) {
             aria-label="Download"
             render={<a href={entry.href} download />}
           >
-            <DownloadIcon />
+            <ArrowDownTrayIcon />
           </Button>
           <GroupSeparator />
           <MenuTrigger
@@ -346,7 +346,7 @@ function FileActions({ href }: { href: string }) {
             />
           }
         >
-          <LinkExternalIcon />
+          <ArrowTopRightOnSquareIcon />
         </TooltipTrigger>
         <TooltipContent>Open in new tab</TooltipContent>
       </Tooltip>
@@ -356,7 +356,7 @@ function FileActions({ href }: { href: string }) {
         className="ms-1 bg-black/10 hover:bg-black/14 data-pressed:bg-black/14 [:active,[data-pressed]]:bg-black/18 dark:bg-black/25 dark:hover:bg-black/35 dark:data-pressed:bg-black/35 dark:[:active,[data-pressed]]:bg-black/40"
         render={<a href={href} download />}
       >
-        <DownloadIcon />
+        <ArrowDownTrayIcon />
         Download
       </Button>
     </div>

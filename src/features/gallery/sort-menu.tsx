@@ -1,4 +1,4 @@
-import { ChevronDownIcon } from "@primer/octicons-react";
+import { ChevronDownIcon } from "@heroicons/react/16/solid";
 import { Fragment } from "react";
 
 import { Button } from "@/components/ui/button";

@@ -1,7 +1,5 @@
-import {
-  FileDirectoryFillIcon,
-  FileDirectorySymlinkIcon,
-} from "@primer/octicons-react";
+import { ArrowUpRightIcon } from "@heroicons/react/16/solid";
+import { FolderIcon } from "@heroicons/react/20/solid";
 import {
   FileIcon,
   SUPPORTED_FILE_TYPES,
@@ -40,14 +38,19 @@ export function EntryIcon({
   className?: string;
 }) {
   if (entry.isDir) {
-    const Glyph = entry.isSymlink
-      ? FileDirectorySymlinkIcon
-      : FileDirectoryFillIcon;
     return (
-      <Glyph
+      <span
         aria-hidden
-        className={cn("text-info-foreground size-4 shrink-0", className)}
-      />
+        className={cn(
+          "text-info-foreground relative inline-block size-4 shrink-0",
+          className,
+        )}
+      >
+        <FolderIcon className="size-full" />
+        {entry.isSymlink && (
+          <ArrowUpRightIcon className="text-card absolute inset-x-1/4 top-[42%] size-1/2" />
+        )}
+      </span>
     );
   }
   const type = fileType(entry);
