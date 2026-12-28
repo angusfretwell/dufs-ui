@@ -1,11 +1,11 @@
 import {
-  DownloadIcon,
-  FileDirectoryIcon,
-  InfoIcon,
-  LinkExternalIcon,
+  ArrowDownTrayIcon,
+  ArrowTopRightOnSquareIcon,
+  FolderIcon,
+  InformationCircleIcon,
   LinkIcon,
-  XIcon,
-} from "@primer/octicons-react";
+  XMarkIcon,
+} from "@heroicons/react/16/solid";
 import { Fragment, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
@@ -58,7 +58,7 @@ export function useInfoDialog(entry: Entry) {
               />
             }
           >
-            <XIcon />
+            <XMarkIcon />
           </DialogClose>
           <div className="flex items-center gap-3 pe-8">
             <EntryIcon entry={entry} className="size-10" />
@@ -96,12 +96,12 @@ export function EntryMenuItems({
   return (
     <>
       <MenuItem render={<a href={entry.href} target="_blank" rel="noopener" />}>
-        <LinkExternalIcon />
+        <ArrowTopRightOnSquareIcon />
         Open in new tab
       </MenuItem>
       {!entry.isDir && folder !== base && (
         <MenuItem onSelect={() => openDir(folder)}>
-          <FileDirectoryIcon />
+          <FolderIcon />
           Open folder
         </MenuItem>
       )}
@@ -113,14 +113,14 @@ export function EntryMenuItems({
       {download && (
         <>
           <MenuItem render={<a href={download} download />}>
-            <DownloadIcon />
+            <ArrowDownTrayIcon />
             Download
           </MenuItem>
           <MenuSeparator />
         </>
       )}
       <MenuItem onSelect={showInfo}>
-        <InfoIcon />
+        <InformationCircleIcon />
         Get info
       </MenuItem>
     </>

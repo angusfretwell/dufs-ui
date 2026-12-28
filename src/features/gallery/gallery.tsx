@@ -1,4 +1,8 @@
-import { FileDirectoryIcon, SearchIcon, XIcon } from "@primer/octicons-react";
+import {
+  FolderIcon,
+  MagnifyingGlassIcon,
+  XMarkIcon,
+} from "@heroicons/react/16/solid";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
@@ -256,7 +260,7 @@ export function Gallery() {
             aria-label="Search files"
             onClick={openSearch}
           >
-            <SearchIcon />
+            <MagnifyingGlassIcon />
           </Button>
         )}
         <InputGroup
@@ -288,7 +292,7 @@ export function Gallery() {
             }}
           />
           <InputGroupAddon>
-            <SearchIcon aria-hidden />
+            <MagnifyingGlassIcon aria-hidden />
           </InputGroupAddon>
           <InputGroupAddon align="inline-end">
             {searchVisible ? (
@@ -302,7 +306,7 @@ export function Gallery() {
                   setSearchOpen(false);
                 }}
               >
-                <XIcon aria-hidden />
+                <XMarkIcon aria-hidden />
               </Button>
             ) : (
               <Kbd className="pointer-coarse:hidden">/</Kbd>
@@ -335,7 +339,7 @@ export function Gallery() {
           <Empty className="py-20">
             <EmptyHeader>
               <EmptyMedia variant="icon">
-                {query ? <SearchIcon /> : <FileDirectoryIcon />}
+                {query ? <MagnifyingGlassIcon /> : <FolderIcon />}
               </EmptyMedia>
               <EmptyTitle>
                 {query

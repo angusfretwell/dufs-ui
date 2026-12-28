@@ -1,4 +1,4 @@
-import { PlayIcon } from "@primer/octicons-react";
+import { PlayIcon } from "@heroicons/react/20/solid";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
