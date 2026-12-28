@@ -8,12 +8,11 @@ import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
 import {
-  ContextMenu,
-  ContextMenuItem,
-  ContextMenuLinkItem,
-  ContextMenuPopup,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu";
+  Menu,
+  MenuContent,
+  MenuContextTrigger,
+  MenuItem,
+} from "@/components/ui/menu";
 import { isPlainClick, useDirectory } from "@/lib/directory";
 import { age, formatSize } from "@/lib/dufs";
 import type { Entry } from "@/lib/dufs";
@@ -94,27 +93,27 @@ function EntryMenu({
     ? data.allow_archive && `${entry.href}?zip`
     : entry.href;
   return (
-    <ContextMenu>
-      <ContextMenuTrigger render={trigger}>{children}</ContextMenuTrigger>
-      <ContextMenuPopup align="start" className="w-48">
-        <ContextMenuItem onClick={() => copyLink(entry.href)}>
+    <Menu>
+      <MenuContextTrigger render={trigger}>{children}</MenuContextTrigger>
+      <MenuContent align="start" className="w-48">
+        <MenuItem onSelect={() => copyLink(entry.href)}>
           <LinkIcon />
           Copy link
-        </ContextMenuItem>
-        <ContextMenuLinkItem
+        </MenuItem>
+        <MenuItem
           render={<a href={entry.href} target="_blank" rel="noopener" />}
         >
           <LinkExternalIcon />
           Open in new tab
-        </ContextMenuLinkItem>
+        </MenuItem>
         {download && (
-          <ContextMenuLinkItem render={<a href={download} download />}>
+          <MenuItem render={<a href={download} download />}>
             <DownloadIcon />
             Download
-          </ContextMenuLinkItem>
+          </MenuItem>
         )}
-      </ContextMenuPopup>
-    </ContextMenu>
+      </MenuContent>
+    </Menu>
   );
 }
 

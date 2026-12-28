@@ -272,7 +272,7 @@ export function Gallery() {
             spellCheck={false}
             enterKeyHint="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onValueChange={setQuery}
             onBlur={() => setSearchOpen(false)}
             onKeyDown={(event) => {
               if (event.key === "Enter") event.currentTarget.blur();

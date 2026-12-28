@@ -12,26 +12,26 @@ import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import type { PointerEvent, ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Group, GroupSeparator } from "@/components/ui/group";
 import {
-  Menu,
-  MenuItem,
-  MenuLinkItem,
-  MenuPopup,
-  MenuTrigger,
-} from "@/components/ui/menu";
+  Dialog,
+  DialogBackdrop,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogViewport,
+} from "@/components/ui/dialog";
+import { Group, GroupSeparator } from "@/components/ui/group";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import {
   SegmentedControl,
   SegmentedControlItem,
 } from "@/components/ui/segmented-control";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "@/components/ui/tooltip";
 import {
-  CommandDialog,
-  CommandDialogBackdrop,
-  CommandDialogPortal,
-  CommandDialogPrimitive,
-  CommandDialogViewport,
-} from "@/components/ui/command";
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   Empty,
   EmptyContent,
@@ -339,19 +339,19 @@ function Swipeable({
 }
 
 function DownloadMenu({ href }: { href: string }) {
-  const group = useRef<HTMLFieldSetElement>(null);
+  const [group, setGroup] = useState<HTMLElement | null>(null);
   return (
-    <Group ref={group} aria-label="File actions" className="sm:hidden">
-      <Button
-        variant="outline"
-        size="icon-sm"
-        aria-label="Download"
-        render={<a href={href} download />}
-      >
-        <DownloadIcon />
-      </Button>
-      <GroupSeparator />
-      <Menu>
+    <Menu>
+      <Group ref={setGroup} aria-label="File actions" className="sm:hidden">
+        <Button
+          variant="outline"
+          size="icon-sm"
+          aria-label="Download"
+          render={<a href={href} download />}
+        >
+          <DownloadIcon />
+        </Button>
+        <GroupSeparator />
         <MenuTrigger
           render={
             <Button
@@ -363,22 +363,22 @@ function DownloadMenu({ href }: { href: string }) {
         >
           <ChevronDownIcon />
         </MenuTrigger>
-        <MenuPopup
-          anchor={group}
-          align="end"
-          className="min-w-(--anchor-width)"
-        >
-          <MenuItem onClick={() => copyLink(href)}>
-            <LinkIcon />
-            Copy link
-          </MenuItem>
-          <MenuLinkItem href={href} target="_blank" rel="noopener">
-            <LinkExternalIcon />
-            Open in new tab
-          </MenuLinkItem>
-        </MenuPopup>
-      </Menu>
-    </Group>
+      </Group>
+      <MenuContent
+        anchor={group}
+        align="end"
+        className="min-w-(--anchor-width)"
+      >
+        <MenuItem onSelect={() => copyLink(href)}>
+          <LinkIcon />
+          Copy link
+        </MenuItem>
+        <MenuItem render={<a href={href} target="_blank" rel="noopener" />}>
+          <LinkExternalIcon />
+          Open in new tab
+        </MenuItem>
+      </MenuContent>
+    </Menu>
   );
 }
 
@@ -391,14 +391,13 @@ function FileActions({ href }: { href: string }) {
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Copy link"
               onClick={() => copyLink(href)}
             />
           }
         >
           <LinkIcon />
         </TooltipTrigger>
-        <TooltipPopup>Copy link</TooltipPopup>
+        <TooltipContent>Copy link</TooltipContent>
       </Tooltip>
       <Tooltip>
         <TooltipTrigger
@@ -406,14 +405,13 @@ function FileActions({ href }: { href: string }) {
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Open in new tab"
               render={<a href={href} target="_blank" rel="noopener" />}
             />
           }
         >
           <LinkExternalIcon />
         </TooltipTrigger>
-        <TooltipPopup>Open in new tab</TooltipPopup>
+        <TooltipContent>Open in new tab</TooltipContent>
       </Tooltip>
       <Button
         variant="outline"
@@ -437,7 +435,6 @@ export function Preview({
 }) {
   const [last, setLast] = useState(state);
   const [direction, setDirection] = useState(0);
-  const popup = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>(() =>
     readParam("raw") ? "code" : "page",
   );
@@ -462,7 +459,7 @@ export function Preview({
   }
 
   return (
-    <CommandDialog
+    <Dialog
       open={state !== null}
       onOpenChange={(open) => {
         if (open) return;
@@ -470,118 +467,116 @@ export function Preview({
         onChange(null);
       }}
     >
-      <CommandDialogPortal>
-        <CommandDialogBackdrop />
-        <CommandDialogViewport className="justify-center px-[max(--spacing(4),env(safe-area-inset-left),env(safe-area-inset-right))] py-4 max-sm:p-0 sm:py-6">
-          <CommandDialogPrimitive.Popup
-            ref={popup}
-            initialFocus={popup}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-                event.preventDefault();
-                step(event.key === "ArrowRight" ? 1 : -1);
-              }
-            }}
-            className="bg-popover text-popover-foreground relative flex w-full max-w-5xl min-w-0 flex-col overflow-hidden rounded-2xl border shadow-lg/5 transition-[scale,opacity] duration-200 ease-snappy outline-none not-dark:bg-clip-padding data-ending-style:scale-98 data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:scale-98 data-starting-style:opacity-0 max-sm:h-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:shadow-none"
-          >
-            {entry && shown && (
-              <>
-                <div className="flex items-center gap-2 border-b px-2.5 py-2 sm:ps-4 sm:pe-3 max-sm:pt-[calc(--spacing(2)+env(safe-area-inset-top))]">
-                  <CommandDialogPrimitive.Close
-                    render={
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label="Back"
-                        className="sm:hidden"
-                      />
-                    }
+      <DialogBackdrop />
+      <DialogViewport className="px-[max(--spacing(4),env(safe-area-inset-left),env(safe-area-inset-right))] py-4 max-sm:p-0 sm:py-6">
+        <DialogContent
+          initialFocus="content"
+          onKeyDown={(event) => {
+            if (event.defaultPrevented) return;
+            if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+              event.preventDefault();
+              step(event.key === "ArrowRight" ? 1 : -1);
+            }
+          }}
+          className="max-w-5xl max-sm:h-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:shadow-none"
+        >
+          {entry && shown && (
+            <>
+              <div className="flex items-center gap-2 border-b px-2.5 py-2 sm:ps-4 sm:pe-3 max-sm:pt-[calc(--spacing(2)+env(safe-area-inset-top))]">
+                <DialogClose
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label="Back"
+                      className="sm:hidden"
+                    />
+                  }
+                >
+                  <ChevronLeftIcon />
+                </DialogClose>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <DialogTitle className="truncate text-sm font-semibold">
+                    {entry.name}
+                  </DialogTitle>
+                  <DialogDescription className="text-muted-foreground truncate text-xs tabular-nums">
+                    {entry.parent && <>{entry.parent} · </>}
+                    {kindLabel(entry)} · {formatSize(entry)} ·{" "}
+                    {fullDate(entry.mtime)}
+                  </DialogDescription>
+                </div>
+                {hasRawView(entry) && (
+                  <SegmentedControl
+                    size="sm"
+                    aria-label="View"
+                    className="shrink-0"
+                    value={view}
+                    onValueChange={(next) => next && changeView(next)}
                   >
-                    <ChevronLeftIcon />
-                  </CommandDialogPrimitive.Close>
-                  <div className="flex min-w-0 flex-1 flex-col">
-                    <CommandDialogPrimitive.Title className="truncate text-sm font-semibold">
-                      {entry.name}
-                    </CommandDialogPrimitive.Title>
-                    <CommandDialogPrimitive.Description className="text-muted-foreground truncate text-xs tabular-nums">
-                      {entry.parent && <>{entry.parent} · </>}
-                      {kindLabel(entry)} · {formatSize(entry)} ·{" "}
-                      {fullDate(entry.mtime)}
-                    </CommandDialogPrimitive.Description>
+                    {VIEWS.map(({ view: option, label, Icon }) => (
+                      <Tooltip key={option}>
+                        <TooltipTrigger
+                          render={
+                            <SegmentedControlItem
+                              value={option}
+                              className="aspect-square justify-center px-0"
+                              onMouseDown={(event) => event.preventDefault()}
+                            />
+                          }
+                        >
+                          <Icon />
+                        </TooltipTrigger>
+                        <TooltipContent>{label}</TooltipContent>
+                      </Tooltip>
+                    ))}
+                  </SegmentedControl>
+                )}
+                <FileActions href={entry.href} />
+                <DownloadMenu href={entry.href} />
+              </div>
+              <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+                <Swipeable
+                  enabled={many && entry.kind === "image" && !zoomed}
+                  onSwipe={(delta) => step(delta, true)}
+                >
+                  <div
+                    key={entry.key}
+                    className={cn(
+                      "h-full",
+                      direction > 0 && "animate-slide-forward",
+                      direction < 0 && "animate-slide-back",
+                    )}
+                  >
+                    <PreviewBody entry={entry} view={view} />
                   </div>
-                  {hasRawView(entry) && (
-                    <SegmentedControl
-                      size="sm"
-                      aria-label="View"
-                      className="shrink-0"
+                </Swipeable>
+                {many && (
+                  <>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label="Previous"
+                      className="absolute inset-s-3 top-1/2 -translate-y-1/2 rounded-full"
+                      onClick={() => step(-1)}
                     >
-                      {VIEWS.map(({ view: option, label, Icon }) => (
-                        <Tooltip key={option}>
-                          <TooltipTrigger
-                            render={
-                              <SegmentedControlItem
-                                aria-label={label}
-                                aria-pressed={view === option}
-                                data-pressed={view === option || undefined}
-                                className="aspect-square justify-center px-0"
-                                onClick={() => changeView(option)}
-                              />
-                            }
-                          >
-                            <Icon />
-                          </TooltipTrigger>
-                          <TooltipPopup>{label}</TooltipPopup>
-                        </Tooltip>
-                      ))}
-                    </SegmentedControl>
-                  )}
-                  <FileActions href={entry.href} />
-                  <DownloadMenu href={entry.href} />
-                </div>
-                <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-                  <Swipeable
-                    enabled={many && entry.kind === "image" && !zoomed}
-                    onSwipe={(delta) => step(delta, true)}
-                  >
-                    <div
-                      key={entry.key}
-                      className={cn(
-                        "h-full",
-                        direction > 0 && "animate-slide-forward",
-                        direction < 0 && "animate-slide-back",
-                      )}
+                      <ChevronLeftIcon />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label="Next"
+                      className="absolute inset-e-3 top-1/2 -translate-y-1/2 rounded-full"
+                      onClick={() => step(1)}
                     >
-                      <PreviewBody entry={entry} view={view} />
-                    </div>
-                  </Swipeable>
-                  {many && (
-                    <>
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        aria-label="Previous"
-                        className="absolute inset-s-3 top-1/2 -translate-y-1/2 rounded-full"
-                        onClick={() => step(-1)}
-                      >
-                        <ChevronLeftIcon />
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        aria-label="Next"
-                        className="absolute inset-e-3 top-1/2 -translate-y-1/2 rounded-full"
-                        onClick={() => step(1)}
-                      >
-                        <ChevronRightIcon />
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </>
-            )}
-          </CommandDialogPrimitive.Popup>
-        </CommandDialogViewport>
-      </CommandDialogPortal>
-    </CommandDialog>
+                      <ChevronRightIcon />
+                    </Button>
+                  </>
+                )}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </DialogViewport>
+    </Dialog>
   );
 }

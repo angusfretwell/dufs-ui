@@ -3,7 +3,6 @@ import "@fontsource-variable/google-sans-code";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { Gallery } from "@/features/gallery/gallery";
 import { fetchRecent, initDirectory, receiveRecent } from "@/lib/directory";
 import { dirUrl, readIndexData } from "@/lib/dufs";
@@ -33,9 +32,7 @@ if (data.kind === "Index") {
 
   createRoot(document.querySelector("#root")!).render(
     <StrictMode>
-      <TooltipProvider delay={400}>
-        <Gallery />
-      </TooltipProvider>
+      <Gallery />
     </StrictMode>,
   );
 } else {
