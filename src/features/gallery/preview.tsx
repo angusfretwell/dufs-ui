@@ -45,20 +45,21 @@ import {
 import { ImageGestures } from "./image-gestures";
 import { mediaSize, preloadMediaSize, rememberMediaSize } from "./media-size";
 import type { MediaSize } from "./media-size";
-import { EntryIcon, offsetToCard } from "./shared";
+import {
+  EntryIcon,
+  MAX_TEXT_BYTES,
+  MarkdownPreview,
+  hasMarkdownPreview,
+  isHtml,
+  isMarkdown,
+  offsetToCard,
+} from "./shared";
 
 const TEXT_KINDS = new Set(["code", "text", "table"]);
-const MAX_TEXT_BYTES = 512 * 1024;
 const FILL = "h-(--preview-height) max-sm:h-full";
 const SAFE_BOTTOM = "max-sm:pb-[env(safe-area-inset-bottom)]";
 const INSTANT =
   "transition-none data-starting-style:scale-100 data-starting-style:opacity-100";
-
-const MarkdownPreview = lazy(() =>
-  import("./markdown-preview").then((module) => ({
-    default: module.MarkdownPreview,
-  })),
-);
 
 const TablePreview = lazy(() =>
   import("./table-preview").then((module) => ({
@@ -118,9 +119,6 @@ const VIEWS = [
   { view: "code", label: "Raw", Icon: CodeBracketIcon },
 ] as const;
 
-const isHtml = (entry: Entry) => entry.ext === "html" || entry.ext === "htm";
-const isMarkdown = (entry: Entry) =>
-  entry.ext === "md" || entry.ext === "markdown";
 const isDelimited = (entry: Entry) =>
   entry.ext === "csv" || entry.ext === "tsv";
 const hasRawView = (entry: Entry) =>
@@ -186,7 +184,7 @@ function PreviewBody({
     return <TextPreview entry={entry} />;
   if (isDelimited(entry) && entry.size <= MAX_TEXT_BYTES)
     return <RenderedTable entry={entry} />;
-  if (isMarkdown(entry) && entry.size <= MAX_TEXT_BYTES)
+  if (hasMarkdownPreview(entry))
     return <RenderedMarkdown entry={entry} />;
   if (isHtml(entry))
     return (

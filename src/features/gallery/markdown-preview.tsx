@@ -12,10 +12,12 @@ function resolve(url: string, base: string) {
     : new URL(url, new URL(base, location.href)).href;
 }
 
-function components(base: string): Components {
+function components(base: string, still: boolean): Components {
   return {
     a: ({ node: _node, href, ...props }) =>
-      href?.startsWith("#") ? (
+      still ? (
+        <span className="typeset-link">{props.children}</span>
+      ) : href?.startsWith("#") ? (
         <a href={href} {...props} />
       ) : (
         <a
@@ -57,16 +59,24 @@ function components(base: string): Components {
   };
 }
 
+/** `still` is for thumbnails: it draws links as plain text, so it can sit inside a link. */
 export function MarkdownPreview({
   source,
   base,
+  still = false,
 }: {
   source: string;
   base: string;
+  still?: boolean;
 }) {
   return (
     <div className="typeset mx-auto max-w-3xl [--typeset-flow:1em] [--typeset-leading:1.6] [--typeset-size:var(--text-sm)]">
-      <Markdown remarkPlugins={[remarkGfm]} components={components(base)}>
+      <Markdown
+        remarkPlugins={[remarkGfm]}
+        // Footnote ids, kept apart from the ones in a full preview of the same file.
+        remarkRehypeOptions={still ? { clobberPrefix: "still-" } : undefined}
+        components={components(base, still)}
+      >
         {source}
       </Markdown>
     </div>
