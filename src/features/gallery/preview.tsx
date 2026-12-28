@@ -444,7 +444,7 @@ export function Preview({
             } as CSSProperties
           }
           className={cn(
-            "sm:w-(--preview-width) sm:rounded-[calc(var(--radius-lg)+9px)] sm:border-white/80 sm:not-dark:ring-1 sm:not-dark:ring-black/16 sm:bg-neutral-100/76 sm:backdrop-blur-2xl sm:backdrop-brightness-140 sm:backdrop-saturate-160 sm:dark:border-white/16 sm:dark:bg-neutral-700/60 max-sm:h-full max-sm:max-w-none max-sm:transition-none max-sm:data-starting-style:scale-100 max-sm:data-starting-style:opacity-100 max-sm:rounded-none max-sm:border-0 max-sm:shadow-none",
+            "sm:w-(--preview-width) sm:rounded-[calc(var(--radius-lg)+9px*var(--radius-gap))] sm:border-white/80 sm:not-dark:ring-1 sm:not-dark:ring-black/16 sm:bg-neutral-100/76 sm:backdrop-blur-2xl sm:backdrop-brightness-140 sm:backdrop-saturate-160 sm:dark:border-white/16 sm:dark:bg-neutral-700/60 max-sm:h-full max-sm:max-w-none max-sm:transition-none max-sm:data-starting-style:scale-100 max-sm:data-starting-style:opacity-100 max-sm:rounded-none max-sm:border-0 max-sm:shadow-none",
             state?.instant && INSTANT,
           )}
         >
@@ -529,7 +529,7 @@ export function Preview({
                     className={cn(
                       "relative flex min-h-0 flex-1 flex-col overflow-hidden outline-none",
                       hasPreview(entry) &&
-                        "bg-popover sm:ring-border sm:mx-1.5 sm:mb-1.5 sm:rounded-[calc(var(--radius-lg)+2px)] sm:shadow-xs/5 sm:ring-1",
+                        "bg-popover sm:ring-border sm:mx-1.5 sm:mb-1.5 sm:rounded-[calc(var(--radius-lg)+2px*var(--radius-gap))] sm:shadow-xs/5 sm:ring-1",
                     )}
                   />
                 }

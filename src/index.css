@@ -136,6 +136,7 @@
   --code-foreground: var(--foreground);
   --code-highlight: --alpha(var(--color-black) / 4%);
   --radius: 0.625rem;
+  --radius-gap: 1;
   --sidebar: var(--color-neutral-50);
   --sidebar-accent: --alpha(var(--color-black) / 4%);
   --sidebar-accent-foreground: var(--color-neutral-800);
@@ -217,6 +218,22 @@
   --sidebar-primary: var(--color-neutral-100);
   --sidebar-primary-foreground: var(--color-neutral-800);
   --sidebar-ring: var(--color-neutral-400);
+}
+
+@supports (corner-shape: squircle) {
+  /* A squircle needs a larger radius to look as round, and more again to stay parallel to one inside it. */
+  :root {
+    --radius: 0.9375rem;
+    --radius-gap: 1.84;
+  }
+  *,
+  ::before,
+  ::after {
+    corner-shape: squircle;
+  }
+  .rounded-full {
+    corner-shape: round;
+  }
 }
 
 @layer base {
