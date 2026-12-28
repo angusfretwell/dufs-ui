@@ -103,7 +103,7 @@ export function Gallery() {
     base === root ? null : root,
   );
   const name = trail.at(-1)!.name;
-  const title = trail.length > 1 ? `${name} · ${ROOT_LABEL}` : ROOT_LABEL;
+  const title = trail.length > 1 ? `${name} – ${ROOT_LABEL}` : ROOT_LABEL;
 
   useEffect(() => {
     if (lastBase.current === base) return;

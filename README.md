@@ -8,7 +8,7 @@ dufs-ui is a web UI for [dufs](https://github.com/sigoden/dufs), built for brows
 - Search the current folder as you type, with matches from subfolders below.
 - Open folders without a page load. Folders start loading before you click, and going back is instant.
 
-The root folder is named after the first part of the hostname, so `files.example.com` shows `files`. Search and the recent shelf need dufs to run with `--allow-search`.
+Search and the recent shelf need dufs to run with `--allow-search`.
 
 ## Install
 

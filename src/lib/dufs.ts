@@ -42,9 +42,7 @@ export interface Entry {
   ext: string;
 }
 
-export const ROOT_LABEL = /^[\d.]+$|:/.test(location.hostname)
-  ? "dufs"
-  : location.hostname.split(".")[0];
+export const ROOT_LABEL = "Files";
 
 const KIND_BY_EXT: Record<string, FileKind> = {
   png: "image",
