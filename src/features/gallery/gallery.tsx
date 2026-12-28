@@ -1,5 +1,5 @@
 import { FileDirectoryIcon, SearchIcon, XIcon } from "@primer/octicons-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { Button } from "@/components/ui/button";
@@ -85,6 +85,7 @@ export function Gallery() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [sort, setSort] = useState<Sort>(SORTS[0]);
   const [preview, setPreview] = useState<PreviewState | null>(null);
+  const landing = useRef(true);
   const [pendingPreview, setPendingPreview] = useState(() =>
     readParam("preview"),
   );
@@ -193,8 +194,11 @@ export function Gallery() {
     }
   }
 
-  useEffect(() => {
-    if (!pendingPreview) return;
+  useLayoutEffect(() => {
+    if (!pendingPreview) {
+      landing.current = false;
+      return;
+    }
     const candidates = [
       resultFiles,
       (recent ?? []).slice(0, SHELF_SIZE),
@@ -203,7 +207,7 @@ export function Gallery() {
     for (const list of candidates) {
       const index = list.findIndex((entry) => entry.key === pendingPreview);
       if (index !== -1) {
-        setPreview({ list, index });
+        setPreview({ list, index, instant: landing.current });
         setPendingPreview(null);
         return;
       }

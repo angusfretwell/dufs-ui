@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createAgent } from "@ui-sdk/react/agent";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -20,9 +26,12 @@ const data: IndexData = {
   uri_prefix: "/",
   kind: "Index",
   paths: [
+    { path_type: "Dir", name: "docs", mtime: 4000, size: 1 },
     file("notes.md", 3000, 10),
     file("blob.bin", 2000, 30),
     file("archive.bin", 1000, 20),
+    file("photo.png", 500, 5),
+    file("logo.png", 400, 4),
   ],
   allow_search: true,
   allow_archive: true,
@@ -41,7 +50,10 @@ beforeEach(() => {
         : new Response("# Notes"),
     ),
   );
-  initDirectory(data, { ...data, paths: [] });
+  initDirectory(data, {
+    ...data,
+    paths: [file("docs/nested.png", 100, 1)],
+  });
   render(<Gallery />);
 });
 
@@ -106,8 +118,66 @@ test("arrow keys step through previews and Escape returns to the file", async ()
 
 test("the preview's icon buttons are named by their tooltips", async () => {
   const dialog = await openPreview("blob.bin");
-  await within(dialog).findByRole("button", { name: "Copy link" });
   await within(dialog).findByRole("link", { name: "Open in new tab" });
+});
+
+test("the preview has the file's context menu, and Escape closes only that", async () => {
+  const user = userEvent.setup();
+  const dialog = await openPreview("photo.png");
+  const image = within(dialog).getByRole("img", { name: "photo.png" });
+  await user.pointer({ keys: "[MouseRight]", target: image });
+
+  const menu = await screen.findByRole("menu");
+  within(menu).getByRole("menuitem", { name: "Copy link" });
+  within(menu).getByRole("menuitem", { name: "Open in new tab" });
+  within(menu).getByRole("menuitem", { name: "Download" });
+  await user.keyboard("{Escape}");
+
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  screen.getByRole("dialog", { name: "photo.png" });
+});
+
+test("Get info opens over the preview, and Escape closes only that", async () => {
+  const user = userEvent.setup();
+  const dialog = await openPreview("photo.png");
+  await user.pointer({
+    keys: "[MouseRight]",
+    target: within(dialog).getByRole("img", { name: "photo.png" }),
+  });
+  await user.click(await screen.findByRole("menuitem", { name: "Get info" }));
+
+  const name = /^photo\.png.*info$/;
+  const info = await screen.findByRole("dialog", { name });
+  within(info).getByText("5 B");
+  await user.keyboard("{ArrowRight}{Escape}");
+
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog", { name })).toBeNull(),
+  );
+  screen.getByRole("dialog", { name: "photo.png" });
+});
+
+test("Open folder is offered only for files in another folder", async () => {
+  const user = userEvent.setup();
+  await user.pointer({ keys: "[MouseRight]", target: card("photo.png") });
+  await screen.findByRole("menuitem", { name: "Get info" });
+  expect(screen.queryByRole("menuitem", { name: "Open folder" })).toBeNull();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+
+  await user.pointer({ keys: "[MouseRight]", target: card("nested.png") });
+  await user.click(await screen.findByRole("menuitem", { name: "Open folder" }));
+
+  expect(location.pathname).toBe("/docs/");
+});
+
+test("a file without a preview shows its size and date instead", async () => {
+  const dialog = await openPreview("blob.bin");
+
+  within(dialog).getByRole("heading", { name: "blob.bin" });
+  within(dialog).getByText("30 B");
+  within(dialog).getByText(/^Last modified/);
+  expect(within(dialog).queryByRole("button", { name: "blob.bin" })).toBeNull();
 });
 
 test("clicking Raw keeps the arrow keys on the files", async () => {
@@ -144,4 +214,18 @@ test("an agent can find search and sort by name, and search", async () => {
 
   expect(result.ok, result.error?.message).toBe(true);
   await waitFor(() => expect(names()).toEqual(["blob.bin"]));
+});
+
+test("pinching zooms an image, and the next image starts unzoomed", async () => {
+  const dialog = await openPreview("photo.png");
+  const image = within(dialog).getByRole("img", { name: "photo.png" });
+
+  fireEvent.wheel(image, { deltaY: 100 });
+  expect(image.hasAttribute("data-zoomed")).toBe(false);
+  fireEvent.wheel(image, { deltaY: -20, ctrlKey: true });
+  expect(image.hasAttribute("data-zoomed")).toBe(true);
+
+  await userEvent.keyboard("{ArrowRight}");
+  const next = await screen.findByRole("img", { name: "logo.png" });
+  expect(next.hasAttribute("data-zoomed")).toBe(false);
 });

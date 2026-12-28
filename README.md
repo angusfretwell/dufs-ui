@@ -3,7 +3,7 @@
 dufs-ui is a web UI for [dufs](https://github.com/sigoden/dufs), built for browsing a read-only share.
 
 - See the newest files anywhere under the current folder on a shelf above the folders and files.
-- Preview images, videos and other files full screen, and swipe or arrow through them.
+- Preview images, videos and other files, and swipe or arrow through them. Pinch to zoom in on an image.
 - Search the current folder as you type, with matches from subfolders below.
 - Open folders without a page load. Folders start loading before you click, and going back is instant.
 

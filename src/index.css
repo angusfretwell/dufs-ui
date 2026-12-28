@@ -266,6 +266,21 @@
   }
 }
 
+@media (width >= 40rem) and (prefers-reduced-motion: no-preference) {
+  [data-from-card] {
+    transition-property: translate, scale, opacity;
+    transition-duration: 280ms;
+
+    &:is([data-starting-style], [data-ending-style]) {
+      translate: var(--from-x) var(--from-y);
+      scale: 0.2;
+    }
+    &[data-ending-style] {
+      transition-duration: 200ms;
+    }
+  }
+}
+
 @keyframes fade-in {
   from {
     opacity: 0;
